@@ -1,0 +1,61 @@
+# storybook-addon-vis のビジュアル回帰 baseline (`__vis__/linux/__baselines__/`) を
+# CI と同じ環境で撮り直す手動ジョブ。
+#
+# - ci.yml の `test-storybook` task と同じ OS (ubuntu-latest)・Node 24・pnpm (packageManager 準拠)・
+#   `playwright install --with-deps chromium` で `pnpm test-storybook -u` を実行し、
+#   撮れた baseline を artifact としてアップロードするだけ。
+# - 自動 commit / push はしない (permissions は contents: read)。人間が artifact を取り出して
+#   差分を確認してから commit する。手順は README の「ビジュアル回帰 baseline の撮り直し」節。
+# - secret は使わない。
+#
+# ci.yml に足さず別ファイルにした理由: ci.yml は PR / push で走る合意済みの gate (audit → matrix) で、
+# 手動起動の撮り直しジョブを混ぜると trigger 条件や job 依存の分岐が増え、gate の挙動を読み違える
+# 余地が生まれるため。別ファイルなら ci.yml を一切変えずに済む。
+name: Update visual baselines
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "baseline を撮り直すブランチ / ref"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  update-baselines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Setup pnpm (packageManager 準拠)
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - name: pnpm install
+        run: pnpm install --frozen-lockfile
+
+      - name: Update baselines
+        run: |
+          set -euo pipefail
+          pnpm exec playwright install --with-deps chromium
+          pnpm test-storybook -u
+
+      - name: Upload baselines
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vis-baselines-linux
+          path: __vis__/linux/__baselines__/
+          if-no-files-found: error
+          retention-days: 14
