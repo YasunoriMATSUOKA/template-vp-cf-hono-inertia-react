@@ -65,11 +65,9 @@ minimumReleaseAge: 10080
 #       入るたび、同 PR で再生成・全置換する。age を過ぎた版は次の lockfile 更新時に
 #       リストから自然に消える (再生成すれば出力されないため)。
 #
-# 現状の中身は postcss override (>=8.5.23) が要求する nanoid 3.x のみ。nanoid 3.3.18 は
-# DoS advisory (<3.3.18) の patch 版だが publish 直後で age を満たさないため一時的に免除する。
-# 旧 esbuild 0.28.1 / browserslist 系のエントリは age を超過したので再生成で消えた。
-minimumReleaseAgeExclude:
-  - "nanoid@3.3.18"
+# 現状は空 (find-young-deps の出力 0 件)。旧 nanoid@3.3.18 / esbuild 0.28.1 /
+# browserslist 系のエントリは age を超過したので再生成で消えた。
+minimumReleaseAgeExclude: []
 
 # 新規 install/add で ^/~ を付けず exact 版で書く。
 # 既存の ^ は scripts/pin-deps.mjs で別途剥がす。
