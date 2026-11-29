@@ -143,8 +143,9 @@ Storybook と Playwright (E2E) の実行結果を [Chromatic](https://www.chroma
 フォントなどの描画差を避けるため、baseline はローカルではなく CI と同じ環境で撮る。
 
 1. GitHub Actions の **Update visual baselines** (`.github/workflows/vis-baselines.yml`) を、
-   撮り直すブランチを `ref` に指定して手動起動する:
-   `gh workflow run vis-baselines.yml -f ref=<branch>`
+   撮り直すブランチを選んで手動起動する (Actions 画面の "Use workflow from" でブランチを選ぶか):
+   `gh workflow run vis-baselines.yml --ref <branch>`
+   (任意 ref を入力で受け取る方式は default branch の cache 汚染になるため使わない)
 2. 完了後、artifact `vis-baselines-linux` を取り出す:
    `gh run download <run-id> -n vis-baselines-linux -D __vis__/linux/__baselines__/`
 3. `git status` / 画像ビューアで差分を人間が確認する (意図しない見た目の変化が無いか)
