@@ -6,7 +6,7 @@
 #   撮れた baseline を artifact としてアップロードするだけ。
 # - 自動 commit / push はしない (permissions は contents: read)。人間が artifact を取り出して
 #   差分を確認してから commit する。手順は README の「ビジュアル回帰 baseline の撮り直し」節。
-# - secret は使わない。
+# - secret は使わない。cache も保存しない (cache poisoning 防止、setup-node 節のコメント参照)。
 #
 # ci.yml に足さず別ファイルにした理由: ci.yml は PR / push で走る合意済みの gate (audit → matrix) で、
 # 手動起動の撮り直しジョブを混ぜると trigger 条件や job 依存の分岐が増え、gate の挙動を読み違える
@@ -41,7 +41,9 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
-          cache: pnpm
+          # cache: pnpm は付けない。workflow_dispatch は default branch の context で走るため、
+          # inputs.ref の (未 review の) コードが書いた pnpm store が main scope の cache に保存され、
+          # ci.yml 等が restore する cache poisoning 経路になる (CodeQL actions/cache-poisoning)。
 
       - name: pnpm install
         run: pnpm install --frozen-lockfile
