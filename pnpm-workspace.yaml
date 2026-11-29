@@ -29,17 +29,39 @@ overrides:
   #         cross-origin request routing / cross-user information disclosure
   # - moderate: HTTP header injection
   # miniflare は undici 8.x 未検証なので、上限 <8 を付けて 7.x 系内に閉じる。
-  undici: ">=7.29.0 <8"
+  # 2026-11: DoS / TLS 検証バイパス等の追加 advisory (patched >=7.29.1 / >=7.30.1) を受けて下限を引き上げ。
+  undici: ">=7.30.1 <8"
   # 同じく miniflare 経由の sharp。libvips 由来の脆弱性 (high) が <0.35.0 に該当。
-  sharp: ">=0.35.0"
+  # 2026-11: libheif (GHSA-rgj7-g3m4-5g8c, <0.35.4) / librsvg (GHSA-wq5f-xc86-pv6w, <0.35.5) を受けて下限を引き上げ。
+  sharp: ">=0.35.5"
   # @storybook/react-vite > ... > minimatch(10.x) > brace-expansion。
   # DoS (exponential-time / unbounded expansion) 系 3 件が <5.0.9 に該当。
   # lockfile 上 brace-expansion は 5.x 系のみ (minimatch@10 が ^5 を要求) なので major 跨ぎは起きない。
-  brace-expansion: ">=5.0.9"
+  # 2026-11: DoS 系の追加 advisory (patched >=5.0.10 / 5.0.11 / 5.0.12) を受けて下限を引き上げ。
+  brace-expansion: ">=5.0.12"
   # vite > postcss 経路。Path Traversal in Previous Source Map (high) が <=8.5.17 に該当。
   # 8.5.18+ は nanoid ^3.3.17 を要求するので、nanoid の DoS advisory (<3.3.18) も
   # 3.x 系内の解決で同時に解消する (nanoid 側の override は不要)。
   postcss: ">=8.5.23"
+  # vite > postcss > source-map-js。event-loop DoS (GHSA-68fv-2mgg-jv7q, high) が <1.2.2 に該当。
+  source-map-js: ">=1.2.2"
+  # @storybook/react-vite > @joshwooding/vite-plugin-react-docgen-typescript@0.7.x と
+  # vitest-plugin-vis > rimraf@6 が glob ^13 を要求する。glob <=14.0.1 (GHSA-3g3m-2fjr-6pw4) と、
+  # その先の minimatch <11.0.1 (GHSA-g3hv-75wg-m249) を解消するため glob を 14 系に寄せる
+  # (他経路の glob は既に 14 系)。上流が glob 14 以降に追従したら外す。
+  glob: ">=14.0.2 <15"
+  # vite-plus > oxfmt > tinypool。Prototype Pollution → RCE の critical 2 件
+  # (GHSA-5gmw-xhrv-c9v3 / GHSA-85c8-ppgw-ccpr, <2.1.2) を patch 版で解消する。
+  tinypool: ">=2.1.2 <3"
+  # @chromatic-com/playwright (<=1.0.0) が storybook@10.2.13 を固定依存に持ち、critical/high の
+  # advisory (GHSA-f2ph-cmg5-wxc8 ほか, <10.6.2) に該当する。storybook 依存を外した 1.1.0 は
+  # publish から 7 日未満のため、この経路だけ本体と同じ 10.6 系に寄せる。1.1.0 が age を満たしたら
+  # @chromatic-com/playwright を上げてこの override を外す。
+  "@chromatic-com/playwright>storybook": ">=10.6.2 <11"
+  # vite-plus 1.x 移行 (`vp migrate`): 依存ツリー全体の vite / vitest を catalog の版
+  # (vite は @voidzero-dev/vite-plus-core の alias) に揃える。
+  vite@*: "catalog:"
+  vitest@*: "catalog:"
 
 # --- サプライチェーン強化 ---
 
@@ -65,11 +87,9 @@ minimumReleaseAge: 10080
 #       入るたび、同 PR で再生成・全置換する。age を過ぎた版は次の lockfile 更新時に
 #       リストから自然に消える (再生成すれば出力されないため)。
 #
-# 現状の中身は postcss override (>=8.5.23) が要求する nanoid 3.x のみ。nanoid 3.3.18 は
-# DoS advisory (<3.3.18) の patch 版だが publish 直後で age を満たさないため一時的に免除する。
-# 旧 esbuild 0.28.1 / browserslist 系のエントリは age を超過したので再生成で消えた。
-minimumReleaseAgeExclude:
-  - "nanoid@3.3.18"
+# 現状は空 (find-young-deps の出力 0 件)。旧 nanoid@3.3.18 / esbuild 0.28.1 /
+# browserslist 系のエントリは age を超過したので再生成で消えた。
+minimumReleaseAgeExclude: []
 
 # 新規 install/add で ^/~ を付けず exact 版で書く。
 # 既存の ^ は scripts/pin-deps.mjs で別途剥がす。
@@ -88,3 +108,20 @@ verifyDepsBeforeRun: error
 
 # install 末尾の "X packages are looking for funding" を非表示。
 fund: false
+
+# vite-plus 1.x 移行 (`vp migrate` が生成)。vite は vite-plus-core の alias、vitest は vite-plus 同梱版。
+# vite-plus を上げるときはこの 4 行を同じ版の組に揃える。
+catalog:
+  vite: npm:@voidzero-dev/vite-plus-core@1.3.0
+  vitest: 5.0.5
+  vite-plus: 1.3.0
+  "@vitest/browser-playwright": 5.0.5
+# vite-plus-core (vite の alias) / vitest 5 に対し、vite ^6-8・vitest ^4 を peer に宣言する依存
+# (storybook-addon-vis / vitest-plugin-vis など) の peer 警告を抑止する (`vp migrate` が生成)。
+peerDependencyRules:
+  allowAny:
+    - vite
+    - vitest
+  allowedVersions:
+    vite: "*"
+    vitest: "*"

@@ -54,7 +54,7 @@ TypeScript 6 系。テストは Vitest (unit) / Playwright (E2E) / Storybook + t
 | 本番 D1 適用                                                             | `pnpm db:migrate:remote`                                                               |
 | Cloudflare デプロイ                                                      | `pnpm deploy`                                                                          |
 | Worker 型生成                                                            | `pnpm cf-typegen`                                                                      |
-| npm 公式署名検証                                                         | `pnpm audit:signatures`                                                                |
+| npm registry 署名検証                                                    | `pnpm audit:signatures`                                                                |
 | 1Password から secrets 同期 (`.env` / `.dev.vars` 生成、local vault)     | `pnpm secrets:pull:local` (引数省略時の `pnpm secrets:pull` も local にフォールバック) |
 | 1Password から secrets 同期 (prod vault で同ファイルを上書き)            | `pnpm secrets:pull:prod` (prod 操作後は local に戻すこと)                              |
 | 1Password から secrets 同期 (CI 内専用、local vault の `.dev.vars` のみ) | `pnpm secrets:pull:ci` (要 `OP_SERVICE_ACCOUNT_TOKEN`、local vault を流用)             |
@@ -107,12 +107,19 @@ TypeScript 6 系。テストは Vitest (unit) / Playwright (E2E) / Storybook + t
 - **`overrides`** (理由の詳細は `pnpm-workspace.yaml` のコメント):
   - `esbuild: '>=0.28.1'` — dev server リクエスト偽装ほかの patch
   - `ws: '>=8.20.1'` — GHSA-58qx-3vcg-4xpx (uninitialized memory disclosure) patch
-  - `undici: '>=7.29.0 <8'` — miniflare 経由。TLS 検証バイパス / WebSocket DoS 等の patch。
+  - `undici: '>=7.30.1 <8'` — miniflare 経由。TLS 検証バイパス / WebSocket DoS 等の patch。
     miniflare が undici 8.x 未検証のため上限を付けて 7.x 系に閉じる
-  - `sharp: '>=0.35.0'` — miniflare 経由。libvips 由来の脆弱性 patch
-  - `brace-expansion: '>=5.0.9'` — storybook > minimatch 経由。DoS 系 3 件の patch
+  - `sharp: '>=0.35.5'` — miniflare 経由。libvips / libheif / librsvg 由来の脆弱性 patch
+  - `brace-expansion: '>=5.0.12'` — storybook > minimatch 経由。DoS 系の patch
   - `postcss: '>=8.5.23'` — vite 経由。source map path traversal patch。
     8.5.18+ が `nanoid ^3.3.17` を要求するので nanoid の DoS advisory も同時に解消する
+  - `source-map-js: '>=1.2.2'` — vite > postcss 経由。event-loop DoS の patch
+  - `glob: '>=14.0.2 <15'` — docgen plugin / rimraf が glob ^13 を要求する経路の patch (minimatch も同時に解消)
+  - `tinypool: '>=2.1.2 <3'` — vite-plus > oxfmt 経由。Prototype Pollution → RCE の patch
+  - `"@chromatic-com/playwright>storybook": '>=10.6.2 <11'` — chromatic-playwright が固定する旧 storybook の patch。
+    storybook 依存を外した `@chromatic-com/playwright` 1.1.0 以降に上げたら外す
+  - `vite@*` / `vitest@*: 'catalog:'` — vite-plus 1.x 移行 (`vp migrate`) で入った。vite は
+    `@voidzero-dev/vite-plus-core` の alias、vitest は vite-plus 同梱版を `catalog:` で全依存に揃える
   - `kysely: 0.28.17` — 脆弱性ではなく互換性 pin (`@better-auth/kysely-adapter` の
     `^0.29.0` 宣言が誤りで、0.29 では build が `[MISSING_EXPORT]` で落ちる)
 
@@ -149,7 +156,12 @@ PR と main push で 2 job 構成。workflow top-level に `permissions: content
 3. `pnpm audit` — lockfile ベース、install 前に既知脆弱性ゼロを確認
 4. `pnpm install --frozen-lockfile` — young version は workspace の `minimumReleaseAgeExclude`
    で grandfather 済み (override flag は不要)
-5. `pnpm audit:signatures` — 公式 npm 署名検証 (install 後の node_modules ツリーが必要)
+5. `pnpm audit:signatures` — npm registry 署名検証 (`pnpm audit signatures`。install 後の node_modules ツリーが必要)。
+   以前は `npx npm@latest audit signatures` だったが、vite-plus 1.x で `vite` を
+   `@voidzero-dev/vite-plus-core` の alias にしたところ、npm が依存側の宣言名 (`vite`) と
+   インストール済みの版 (vite-plus-core の 1.3.0) を組み合わせて存在しない `vite@1.3.0` を
+   照会し失敗するようになったため、alias を解決できる pnpm 版に切り替えた。
+   pnpm 版は registry 署名のみ検証し、npm 版が行っていた provenance (attestation) の検証は無い
 
 ### `verify` job (audit に依存、matrix で並列)
 
@@ -206,7 +218,9 @@ branch protection が merge をブロックするため **Cloudflare には到�
 - **Vitest** (`pnpm test:run`) — unit、`vitest.config.ts`
 - **Playwright** (`pnpm e2e`) — E2E、`playwright.config.ts`、artifact は `test-results/` / `playwright-report/`
 - **Storybook + test-runner** (`pnpm test-storybook`) — visual + interaction、
-  `jest-image-snapshot` で `__image_snapshots__/` に screenshot diff
+  `storybook-addon-vis` で `__vis__/linux/__baselines__/` に screenshot diff。
+  **撮影サイズは FHD 1920x1080 で固定** (`.storybook/preview.ts` の viewport global)。
+  変えると全 baseline の撮り直しが要る
 
 ## Type check
 

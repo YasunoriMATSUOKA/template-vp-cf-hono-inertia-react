@@ -135,6 +135,22 @@ Storybook と Playwright (E2E) の実行結果を [Chromatic](https://www.chroma
 クラウド上でビジュアル diff のレビューができる。`storybook-addon-vis` のローカル/CI 完結な
 ビジュアル回帰 (`__vis__/`) は併用しており、Chromatic はクラウド側のレビュー基盤として追加している。
 
+> `__vis__/` のビジュアル回帰は **撮影サイズを FHD 1920x1080 で固定** している
+> (`.storybook/preview.ts` の viewport global)。変えると全 baseline の撮り直しが要る。
+
+### ビジュアル回帰 baseline の撮り直し (`__vis__/`)
+
+フォントなどの描画差を避けるため、baseline はローカルではなく CI と同じ環境で撮る。
+
+1. GitHub Actions の **Update visual baselines** (`.github/workflows/vis-baselines.yml`) を、
+   撮り直すブランチを選んで手動起動する (Actions 画面の "Use workflow from" でブランチを選ぶか):
+   `gh workflow run vis-baselines.yml --ref <branch>`
+   (任意 ref を入力で受け取る方式は default branch の cache 汚染になるため使わない)
+2. 完了後、artifact `vis-baselines-linux` を取り出す:
+   `gh run download <run-id> -n vis-baselines-linux -D __vis__/linux/__baselines__/`
+3. `git status` / 画像ビューアで差分を人間が確認する (意図しない見た目の変化が無いか)
+4. 問題なければそのブランチに commit する (ジョブ自体は commit / push しない)
+
 > **Chromatic は Storybook と E2E (Playwright) で別プロジェクトを要求する。**同一 repo に
 > リンクした 2 つの Chromatic project を作り、それぞれの project token で CI を 2 回走らせる構成。
 > token も 2 つ必要 ([Combine stories & E2E](https://www.chromatic.com/docs/combine-stories-e2e/))。
