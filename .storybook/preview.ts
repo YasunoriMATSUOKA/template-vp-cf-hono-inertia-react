@@ -13,7 +13,15 @@ import "../src/client/styles/main.css";
 // `vitest.setup.ts` の `setProjectAnnotations` 経由ではなく preview.ts 側で register する
 // (addon-vis README "Storybook 10.3+ and Vitest project annotations" の指針)。
 // CSF 旧形式の preview 構造との互換のため、`addonVis()` の戻り値を spread で merge する。
-const visAddon = addonVis({ auto: true });
+//
+// `animations: "disabled"`: 撮影直前に CSS アニメーション / トランジションを終わらせる
+// (有限のものは finish、無限のものは cancel。Playwright の同名オプションと同じ扱い)。
+// play 関数でボタンをクリックした直後に撮る story (TodoForm の Submits 等) では DaisyUI の
+// `.btn` の押下トランジションの途中が写り、CI で 1px の揺れが出たため入れている。
+// 比較のしきい値 (failureThreshold: 0) は変えておらず、検証は弱めていない。
+// 経路: addonVis(options) → toSuiteDefaults → toMatchImageSnapshot → settleAnimations
+// (vitest-plugin-vis 5.7.0 `client/animations/settle_animations`)。
+const visAddon = addonVis({ auto: true, animations: "disabled" });
 
 // 視覚回帰の撮影サイズは FHD 1920x1080 で固定 (PC での確認を前提にしたサイズ)。
 // 変えると全 baseline の撮り直しが要る。
