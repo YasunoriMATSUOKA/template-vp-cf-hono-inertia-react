@@ -28,7 +28,7 @@
     "chromatic": "chromatic",
     "chromatic:storybook": "chromatic --storybook-build-dir storybook-static",
     "chromatic:playwright": "chromatic --playwright",
-    "audit:signatures": "npx --yes npm@latest audit signatures",
+    "audit:signatures": "pnpm audit signatures",
     "secrets:pull": "node scripts/secrets-pull.mjs",
     "secrets:pull:local": "node scripts/secrets-pull.mjs local",
     "secrets:pull:prod": "node scripts/secrets-pull.mjs prod",

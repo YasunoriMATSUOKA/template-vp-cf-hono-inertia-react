@@ -54,7 +54,7 @@ TypeScript 6 系。テストは Vitest (unit) / Playwright (E2E) / Storybook + t
 | 本番 D1 適用                                                             | `pnpm db:migrate:remote`                                                               |
 | Cloudflare デプロイ                                                      | `pnpm deploy`                                                                          |
 | Worker 型生成                                                            | `pnpm cf-typegen`                                                                      |
-| npm 公式署名検証                                                         | `pnpm audit:signatures`                                                                |
+| npm registry 署名検証                                                    | `pnpm audit:signatures`                                                                |
 | 1Password から secrets 同期 (`.env` / `.dev.vars` 生成、local vault)     | `pnpm secrets:pull:local` (引数省略時の `pnpm secrets:pull` も local にフォールバック) |
 | 1Password から secrets 同期 (prod vault で同ファイルを上書き)            | `pnpm secrets:pull:prod` (prod 操作後は local に戻すこと)                              |
 | 1Password から secrets 同期 (CI 内専用、local vault の `.dev.vars` のみ) | `pnpm secrets:pull:ci` (要 `OP_SERVICE_ACCOUNT_TOKEN`、local vault を流用)             |
@@ -156,7 +156,12 @@ PR と main push で 2 job 構成。workflow top-level に `permissions: content
 3. `pnpm audit` — lockfile ベース、install 前に既知脆弱性ゼロを確認
 4. `pnpm install --frozen-lockfile` — young version は workspace の `minimumReleaseAgeExclude`
    で grandfather 済み (override flag は不要)
-5. `pnpm audit:signatures` — 公式 npm 署名検証 (install 後の node_modules ツリーが必要)
+5. `pnpm audit:signatures` — npm registry 署名検証 (`pnpm audit signatures`。install 後の node_modules ツリーが必要)。
+   以前は `npx npm@latest audit signatures` だったが、vite-plus 1.x で `vite` を
+   `@voidzero-dev/vite-plus-core` の alias にしたところ、npm が依存側の宣言名 (`vite`) と
+   インストール済みの版 (vite-plus-core の 1.3.0) を組み合わせて存在しない `vite@1.3.0` を
+   照会し失敗するようになったため、alias を解決できる pnpm 版に切り替えた。
+   pnpm 版は registry 署名のみ検証し、npm 版が行っていた provenance (attestation) の検証は無い
 
 ### `verify` job (audit に依存、matrix で並列)
 
