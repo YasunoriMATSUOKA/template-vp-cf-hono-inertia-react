@@ -218,7 +218,9 @@ branch protection が merge をブロックするため **Cloudflare には到�
 - **Vitest** (`pnpm test:run`) — unit、`vitest.config.ts`
 - **Playwright** (`pnpm e2e`) — E2E、`playwright.config.ts`、artifact は `test-results/` / `playwright-report/`
 - **Storybook + test-runner** (`pnpm test-storybook`) — visual + interaction、
-  `jest-image-snapshot` で `__image_snapshots__/` に screenshot diff
+  `storybook-addon-vis` で `__vis__/linux/__baselines__/` に screenshot diff。
+  **撮影サイズは FHD 1920x1080 で固定** (`.storybook/preview.ts` の viewport global)。
+  変えると全 baseline の撮り直しが要る
 
 ## Type check
 

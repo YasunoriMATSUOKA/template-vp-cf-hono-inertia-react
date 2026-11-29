@@ -135,6 +135,9 @@ Storybook と Playwright (E2E) の実行結果を [Chromatic](https://www.chroma
 クラウド上でビジュアル diff のレビューができる。`storybook-addon-vis` のローカル/CI 完結な
 ビジュアル回帰 (`__vis__/`) は併用しており、Chromatic はクラウド側のレビュー基盤として追加している。
 
+> `__vis__/` のビジュアル回帰は **撮影サイズを FHD 1920x1080 で固定** している
+> (`.storybook/preview.ts` の viewport global)。変えると全 baseline の撮り直しが要る。
+
 > **Chromatic は Storybook と E2E (Playwright) で別プロジェクトを要求する。**同一 repo に
 > リンクした 2 つの Chromatic project を作り、それぞれの project token で CI を 2 回走らせる構成。
 > token も 2 つ必要 ([Combine stories & E2E](https://www.chromatic.com/docs/combine-stories-e2e/))。

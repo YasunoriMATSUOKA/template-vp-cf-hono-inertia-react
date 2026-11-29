@@ -15,9 +15,32 @@ import "../src/client/styles/main.css";
 // CSF 旧形式の preview 構造との互換のため、`addonVis()` の戻り値を spread で merge する。
 const visAddon = addonVis({ auto: true });
 
+// 視覚回帰の撮影サイズは FHD 1920x1080 で固定 (PC での確認を前提にしたサイズ)。
+// 変えると全 baseline の撮り直しが要る。
+//
+// 設定場所がここである理由: `@storybook/addon-vitest` は各 story の実行前に
+// `page.viewport()` を呼び、viewport global / parameter が無いと既定の 1200x900 を設定する
+// (addon-vitest `vitest-plugin/viewports.ts` の DEFAULT_VIEWPORT_DIMENSIONS)。このため
+// vitest.config.ts の `browser.viewport` / `instances[].viewport` は story 実行時に上書きされて
+// 効かない。ここで viewport option を定義し、`initialGlobals.viewport` で既定として選ぶ。
+// vitest-plugin-vis 5.5+ は test iframe を実寸 (scale 1) で撮影するので、画像サイズ = この値。
+const VIS_VIEWPORT = "fhd";
+
 const preview: Preview = {
   ...visAddon,
+  initialGlobals: {
+    viewport: { value: VIS_VIEWPORT, isRotated: false },
+  },
   parameters: {
+    viewport: {
+      options: {
+        [VIS_VIEWPORT]: {
+          name: "FHD (1920x1080)",
+          styles: { width: "1920px", height: "1080px" },
+          type: "desktop",
+        },
+      },
+    },
     backgrounds: {
       default: "light",
       values: [
