@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vite-plus/test";
 import { escapeHtml, renderHtml, renderText, sendAuthEmail, type AuthEmail } from "./email";
 
 const sample: AuthEmail = {

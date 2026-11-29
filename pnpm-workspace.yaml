@@ -50,22 +50,7 @@ overrides:
   # その先の minimatch <11.0.1 (GHSA-g3hv-75wg-m249) を解消するため glob を 14 系に寄せる
   # (他経路の glob は既に 14 系)。上流が glob 14 以降に追従したら外す。
   glob: ">=14.0.2 <15"
-  # vite-plus 0.2.8 が vitest / @vitest/* を 4.1.10 に exact pin で同梱する。vitest <4.1.11 と
-  # @vitest/mocker <4.1.12 の advisory を解消し、プロジェクト直下の vitest と版を揃える
-  # (混在すると "Running mixed versions is not supported" になる) ため 4.1.12 に統一する。
-  # vite-plus 1.x は vitest 5 必須で別途移行が要るため、それまでの暫定。
-  vitest: 4.1.12
-  "@vitest/browser": 4.1.12
-  "@vitest/browser-playwright": 4.1.12
-  "@vitest/browser-preview": 4.1.12
-  "@vitest/expect": 4.1.12
-  "@vitest/mocker": 4.1.12
-  "@vitest/pretty-format": 4.1.12
-  "@vitest/runner": 4.1.12
-  "@vitest/snapshot": 4.1.12
-  "@vitest/spy": 4.1.12
-  "@vitest/utils": 4.1.12
-  # vite-plus 0.2.8 > oxfmt@0.61.0 > tinypool@2.1.0。Prototype Pollution → RCE の critical 2 件
+  # vite-plus > oxfmt > tinypool。Prototype Pollution → RCE の critical 2 件
   # (GHSA-5gmw-xhrv-c9v3 / GHSA-85c8-ppgw-ccpr, <2.1.2) を patch 版で解消する。
   tinypool: ">=2.1.2 <3"
   # @chromatic-com/playwright (<=1.0.0) が storybook@10.2.13 を固定依存に持ち、critical/high の
@@ -73,6 +58,10 @@ overrides:
   # publish から 7 日未満のため、この経路だけ本体と同じ 10.6 系に寄せる。1.1.0 が age を満たしたら
   # @chromatic-com/playwright を上げてこの override を外す。
   "@chromatic-com/playwright>storybook": ">=10.6.2 <11"
+  # vite-plus 1.x 移行 (`vp migrate`): 依存ツリー全体の vite / vitest を catalog の版
+  # (vite は @voidzero-dev/vite-plus-core の alias) に揃える。
+  vite@*: "catalog:"
+  vitest@*: "catalog:"
 
 # --- サプライチェーン強化 ---
 
@@ -119,3 +108,20 @@ verifyDepsBeforeRun: error
 
 # install 末尾の "X packages are looking for funding" を非表示。
 fund: false
+
+# vite-plus 1.x 移行 (`vp migrate` が生成)。vite は vite-plus-core の alias、vitest は vite-plus 同梱版。
+# vite-plus を上げるときはこの 4 行を同じ版の組に揃える。
+catalog:
+  vite: npm:@voidzero-dev/vite-plus-core@1.3.0
+  vitest: 5.0.5
+  vite-plus: 1.3.0
+  "@vitest/browser-playwright": 5.0.5
+# vite-plus-core (vite の alias) / vitest 5 に対し、vite ^6-8・vitest ^4 を peer に宣言する依存
+# (storybook-addon-vis / vitest-plugin-vis など) の peer 警告を抑止する (`vp migrate` が生成)。
+peerDependencyRules:
+  allowAny:
+    - vite
+    - vitest
+  allowedVersions:
+    vite: "*"
+    vitest: "*"

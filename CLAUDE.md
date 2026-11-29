@@ -107,12 +107,19 @@ TypeScript 6 系。テストは Vitest (unit) / Playwright (E2E) / Storybook + t
 - **`overrides`** (理由の詳細は `pnpm-workspace.yaml` のコメント):
   - `esbuild: '>=0.28.1'` — dev server リクエスト偽装ほかの patch
   - `ws: '>=8.20.1'` — GHSA-58qx-3vcg-4xpx (uninitialized memory disclosure) patch
-  - `undici: '>=7.29.0 <8'` — miniflare 経由。TLS 検証バイパス / WebSocket DoS 等の patch。
+  - `undici: '>=7.30.1 <8'` — miniflare 経由。TLS 検証バイパス / WebSocket DoS 等の patch。
     miniflare が undici 8.x 未検証のため上限を付けて 7.x 系に閉じる
-  - `sharp: '>=0.35.0'` — miniflare 経由。libvips 由来の脆弱性 patch
-  - `brace-expansion: '>=5.0.9'` — storybook > minimatch 経由。DoS 系 3 件の patch
+  - `sharp: '>=0.35.5'` — miniflare 経由。libvips / libheif / librsvg 由来の脆弱性 patch
+  - `brace-expansion: '>=5.0.12'` — storybook > minimatch 経由。DoS 系の patch
   - `postcss: '>=8.5.23'` — vite 経由。source map path traversal patch。
     8.5.18+ が `nanoid ^3.3.17` を要求するので nanoid の DoS advisory も同時に解消する
+  - `source-map-js: '>=1.2.2'` — vite > postcss 経由。event-loop DoS の patch
+  - `glob: '>=14.0.2 <15'` — docgen plugin / rimraf が glob ^13 を要求する経路の patch (minimatch も同時に解消)
+  - `tinypool: '>=2.1.2 <3'` — vite-plus > oxfmt 経由。Prototype Pollution → RCE の patch
+  - `"@chromatic-com/playwright>storybook": '>=10.6.2 <11'` — chromatic-playwright が固定する旧 storybook の patch。
+    storybook 依存を外した `@chromatic-com/playwright` 1.1.0 以降に上げたら外す
+  - `vite@*` / `vitest@*: 'catalog:'` — vite-plus 1.x 移行 (`vp migrate`) で入った。vite は
+    `@voidzero-dev/vite-plus-core` の alias、vitest は vite-plus 同梱版を `catalog:` で全依存に揃える
   - `kysely: 0.28.17` — 脆弱性ではなく互換性 pin (`@better-auth/kysely-adapter` の
     `^0.29.0` 宣言が誤りで、0.29 では build が `[MISSING_EXPORT]` で落ちる)
 
