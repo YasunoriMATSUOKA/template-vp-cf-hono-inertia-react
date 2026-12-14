@@ -118,9 +118,9 @@ fund: false
 # vite-plus を上げるときはこの 4 行を同じ版の組に揃える。
 catalog:
   vite: npm:@voidzero-dev/vite-plus-core@1.5.1
-  vitest: 5.1.0
-  vite-plus: 1.5.1
-  "@vitest/browser-playwright": 5.1.0
+  vitest: 5.1.2
+  vite-plus: 1.9.0
+  "@vitest/browser-playwright": 5.1.2
 # vite-plus-core (vite の alias) / vitest 5 に対し、vite ^6-8・vitest ^4 を peer に宣言する依存
 # (storybook-addon-vis / vitest-plugin-vis など) の peer 警告を抑止する (`vp migrate` が生成)。
 peerDependencyRules:
