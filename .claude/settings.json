@@ -52,8 +52,8 @@
             "command": "bash",
             "args": [".claude/hooks/stop-verify.sh"],
             "asyncRewake": true,
-            "timeout": 1200,
-            "statusMessage": "verify: vp check / vp test / storybook / playwright"
+            "timeout": 300,
+            "statusMessage": "verify: vp check / vp test"
           }
         ]
       }

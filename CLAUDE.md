@@ -274,6 +274,21 @@ version を上げる時は「Supply chain policy」の手順に従い、`pnpm in
 `node scripts/find-young-deps.mjs` の出力 (exact version 行) で `minimumReleaseAgeExclude` を全置換し、
 override 無しで install が通ることを確認する。
 
+## Claude Code hooks (`.claude/settings.json`)
+
+- **PostToolUse** (`.claude/hooks/vp-check.sh`) — Edit / Write 後に `vp check`
+- **Stop** (`.claude/hooks/stop-verify.sh`) — turn 終了ごとに `vp check` と `vp test run --project unit`
+  を走らせ、失敗したら block して修正を促す (`asyncRewake`)。`node_modules/.bin/vp` が無い
+  (install 前の) worktree では何もしない
+
+Storybook test と Playwright e2e は Stop hook では**強制しない**。ローカルと CI のフォント差による
+画像比較の差分や、外部サービス (Mailosaur 等) の停止のように、エージェントには直せない失敗で
+毎ターン block されてループするため。両者は CI の `verify` job (`test-storybook` / `e2e`) で
+検証される。手元で確認する時は:
+
+- `pnpm test-storybook` (= `vp test run --project storybook`)
+- `pnpm e2e` (要 `.dev.vars`。`pnpm dev` を webServer として起動する)
+
 ## 触らないもの
 
 - `pnpm-workspace.yaml` の supply chain ブロック (`allowBuilds` / `overrides` / `minimumReleaseAge*` /
