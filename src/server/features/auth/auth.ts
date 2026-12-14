@@ -52,7 +52,7 @@ export const createAuth = (env: Env) =>
     user: {
       // アカウント削除 (POST /api/auth/delete-user)。ログイン済みで、パスワードを送るか
       // セッションが新しい (既定 1 日以内) 場合だけ削除できる。UI はまだ無く、デプロイ先 E2E
-      // (e2e-deployed/) が作ったテストユーザーを後片付けで消すのに使う。
+      // (pnpm e2e:deployed) が作ったテストユーザーを後片付けで消すのに使う。
       deleteUser: { enabled: true },
       changeEmail: {
         enabled: true,

@@ -1,31 +1,38 @@
 import { test, expect } from "@chromatic-com/playwright";
 import { findLink, uniqueEmail, waitForEmail } from "./mailbox";
+import { recordTestUser } from "./test-users";
 
 const PASSWORD = "e2e-signup-pw-1234";
 
-test("サインアップ → 確認メール → 確認完了 → /todos に入れる", async ({ page }) => {
-  const email = uniqueEmail("signup");
+// @deployed: デプロイ先 E2E (pnpm e2e:deployed) でも回す。
+test(
+  "サインアップ → 確認メール → 確認完了 → /todos に入れる",
+  { tag: "@deployed" },
+  async ({ page }) => {
+    const email = uniqueEmail("signup");
+    recordTestUser(email, PASSWORD);
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "新規登録", exact: true }).click();
-  await page.getByPlaceholder("表示名").fill("Signup E2E");
-  await page.getByPlaceholder("メールアドレス").fill(email);
-  await page.getByPlaceholder("パスワード (8 文字以上)").fill(PASSWORD);
-  await page.getByRole("button", { name: "アカウント作成" }).click();
+    await page.goto("/login");
+    await page.getByRole("button", { name: "新規登録", exact: true }).click();
+    await page.getByPlaceholder("表示名").fill("Signup E2E");
+    await page.getByPlaceholder("メールアドレス").fill(email);
+    await page.getByPlaceholder("パスワード (8 文字以上)").fill(PASSWORD);
+    await page.getByRole("button", { name: "アカウント作成" }).click();
 
-  // 確認必須なのでこの時点ではセッションは無く、確認メール案内が出る
-  await expect(page.getByText("確認メールを送信しました")).toBeVisible();
+    // 確認必須なのでこの時点ではセッションは無く、確認メール案内が出る
+    await expect(page.getByText("確認メールを送信しました")).toBeVisible();
 
-  // Mailpit から確認リンクを取得して踏む (autoSignInAfterVerification でログイン状態に)
-  const message = await waitForEmail(email);
-  const verifyLink = findLink(message, "/api/auth/verify-email");
-  await page.goto(verifyLink);
-  await expect(page.getByText("メールアドレスの確認が完了しました")).toBeVisible();
+    // Mailpit から確認リンクを取得して踏む (autoSignInAfterVerification でログイン状態に)
+    const message = await waitForEmail(email);
+    const verifyLink = findLink(message, "/api/auth/verify-email");
+    await page.goto(verifyLink);
+    await expect(page.getByText("メールアドレスの確認が完了しました")).toBeVisible();
 
-  // 検証済みなので /todos に入れる
-  await page.goto("/todos");
-  await expect(page.getByRole("heading", { name: "Todo" })).toBeVisible();
-});
+    // 検証済みなので /todos に入れる
+    await page.goto("/todos");
+    await expect(page.getByRole("heading", { name: "Todo" })).toBeVisible();
+  },
+);
 
 test("未確認のままではログインできず、確認メール再送できる", async ({ page }) => {
   const email = uniqueEmail("unverified");

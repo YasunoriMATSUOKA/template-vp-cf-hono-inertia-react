@@ -1,7 +1,8 @@
 name: E2E (deployed)
 
-# デプロイ先 (本番) に対するスモークテスト。サインアップ → 本番の Cloudflare Email Sending から
-# 届く確認メールを testmail.app で受ける → 確認 → /todos、を確かめ、作ったユーザーを消す。
+# デプロイ先 (本番) に対する E2E。e2e/ の spec のうち @deployed タグのもの (サインアップ確認・
+# パスワードリセット) を、本番の Cloudflare Email Sending から届くメールを testmail.app で受けて回し、
+# 作ったユーザーを最後に API で消す (README の「デプロイ先 E2E」節)。
 # testmail の枠と本番の送信数を使うので、PR ごとには回さず、手動実行と週 1 回の定期実行にする。
 #
 # 必要な設定 (README の「デプロイ先 E2E」節):
@@ -24,8 +25,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  smoke:
-    name: deployed smoke
+  deployed:
+    name: deployed e2e
     if: vars.DEPLOYED_BASE_URL != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -57,7 +58,7 @@ jobs:
       - name: Install Playwright chromium
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: Run deployed smoke
+      - name: Run deployed E2E (@deployed)
         env:
           DEPLOYED_BASE_URL: ${{ vars.DEPLOYED_BASE_URL }}
           DEPLOYED_EXPECTED_FROM_DOMAIN: ${{ vars.DEPLOYED_EXPECTED_FROM_DOMAIN }}

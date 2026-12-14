@@ -283,38 +283,45 @@ UI・API `58000-58999`)。compose・リレー・Playwright・`e2e/mailbox.ts` �
 
 ### デプロイ先 E2E (testmail.app)
 
-本番 (デプロイ先) に対するスモークテスト。ローカル / CI の e2e (Mailpit) では確かめられない
-「本番の Cloudflare Email Sending (`send_email` binding) から実際にメールが届くか」を見る。
+ローカル / CI の e2e (Mailpit) では確かめられない「本番の Cloudflare Email Sending
+(`send_email` binding) から実際にメールが届くか」を、同じ `e2e/` の spec でデプロイ先に対して確かめる。
 
-- 中身: `e2e-deployed/signup-smoke.spec.ts` の 1 本だけ。サインアップ → 確認メールを
-  [testmail.app](https://testmail.app) の JSON API で受ける → 確認リンク → `/todos` に入れる。
-  設定は `playwright.deployed.config.ts` (webServer なし、retry なし、workers 1)
-- 宛先: `{TESTMAIL_NAMESPACE}.smoke-<run id>@inbox.testmail.app`。`smoke-` は決まった接頭辞
-- 後片付け: テストの最後 (`afterAll`、失敗時も) に、Better Auth の
-  `POST /api/auth/delete-user` (パスワード付き) でテストユーザーを消す。確認前に失敗した
-  ユーザーは、確認メールを再送して踏んでから消す。消せなかった場合はテストを失敗にして
-  ログにアドレスを出すので、`smoke-` で始まるそのユーザーを手で消す
+- 実行: `pnpm e2e:deployed` (= `E2E_TARGET=deployed playwright test`)。実行先の切り替えは
+  `e2e/target.ts`。デプロイ先では次のように動く:
+  - `DEPLOYED_BASE_URL` に直接アクセスする (webServer・Mailpit は起動しない)
+  - `@deployed` タグを付けたテストだけを workers 1・retry なしで回す。今はサインアップ確認
+    (`auth-signup-verify.spec.ts`) とパスワードリセット (`auth-password-reset.spec.ts`)
+  - メールは `e2e/mailbox.ts` が [testmail.app](https://testmail.app) の JSON API で受ける。
+    宛先は `{TESTMAIL_NAMESPACE}.e2e-{prefix}-{runId}-...@inbox.testmail.app` (決まった接頭辞 `e2e-`)
+  - Chromatic のスナップショットは撮らない (`disableAutoSnapshot`)
+- 本番でも回すテストを増やすときは `test("...", { tag: "@deployed" }, ...)` を付け、ユーザーを
+  作る / パスワードを変える箇所で `recordTestUser(email, password)` を呼ぶ (`signUpAndVerify` は呼び済み)
+- 後片付け: `global-teardown.ts` が、記録したユーザーを Better Auth の
+  `POST /api/auth/delete-user` (パスワード付き) で消す。本番 D1 には触らない。確認前に止まった
+  ユーザーは確認メールを再送して踏んでから消す。user を消すと session / account / todos は
+  schema の `onDelete: cascade` で消える。消せなかったら run を失敗にしてアドレスをログに出すので、
+  `e2e-` で始まるそのユーザーを手で消す
+- 送信元: repo variable `DEPLOYED_EXPECTED_FROM_DOMAIN` を設定すると、届いたメールの From が
+  そのドメインのアドレスか照合する (From はログにも `[mailbox] From: ...` と出る)
 - 頻度: `.github/workflows/e2e-deployed.yml` が **手動実行 (workflow_dispatch) と
-  毎週月曜 09:00 JST**。1 run で 1 通 (後片付けで再送すると 2 通)
+  毎週月曜 09:00 JST**。1 run でおよそ 3 通 (確認 2 + リセット 1)
 - 秘密情報: `TESTMAIL_API_KEY` / `TESTMAIL_NAMESPACE` は 1Password の local vault の
   `.env` 項目。CI では既存の `OP_SERVICE_ACCOUNT_TOKEN` で `pnpm secrets:pull:ci:testmail`
   を実行し、`.env` にこの 2 行だけを書く (`--only-keys`。Cloudflare の資格情報は渡さない)
 
 **初期 setup (人手、1 回だけ)**:
 
-1. testmail.app で namespace と API キーを確認し、1Password の
-   `template-vp-cf-hono-inertia-react-local` vault の `.env` 項目に
-   `TESTMAIL_API_KEY` / `TESTMAIL_NAMESPACE` を登録する
+1. testmail.app の namespace と API キーを、1Password の `template-vp-cf-hono-inertia-react-local`
+   vault の `.env` 項目に `TESTMAIL_API_KEY` / `TESTMAIL_NAMESPACE` として登録する
 2. GitHub repo の **Settings → Secrets and variables → Actions → Variables** に登録する:
-   - `DEPLOYED_BASE_URL`: デプロイ先の URL (例 `https://<your-app>`、末尾 `/` なし)。
-     未設定なら workflow は skip される
-   - `DEPLOYED_EXPECTED_FROM_DOMAIN` (任意): 確認メールの From のドメイン
-     (例 `mail.example.com`)。設定すると From がこのドメインのアドレスか照合する
-3. **Actions → E2E (deployed) → Run workflow** で手動実行して緑になることを確かめる
+   - `DEPLOYED_BASE_URL`: デプロイ先の URL (例 `https://<your-app>`)。未設定なら workflow は skip される
+   - `DEPLOYED_EXPECTED_FROM_DOMAIN` (任意): 確認メールの From のドメイン (例 `mail.example.com`)
+3. デプロイ後に **Actions → E2E (deployed) → Run workflow** で手動実行し、緑になることと
+   ログの `[e2e cleanup] ...: deleted` を確かめる
 
 **ローカルから回す**: `.env` に TESTMAIL_* を pull 済みなら
-`DEPLOYED_BASE_URL=https://<your-app> pnpm e2e:deployed`。本番にユーザーを作って消すので、
-むやみに回さない。
+`DEPLOYED_BASE_URL=https://<your-app> pnpm e2e:deployed` (`DEPLOYED_BASE_URL` は env で渡す。
+`.env` には書かない)。本番にユーザーを作って消すので、むやみに回さない。
 
 ## Runtime hardening (Hono Worker 側の defense in depth)
 

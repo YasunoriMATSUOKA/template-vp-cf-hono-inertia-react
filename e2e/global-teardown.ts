@@ -3,6 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { TEST_EMAIL_DOMAIN } from "./mailbox";
+import { isDeployed } from "./target";
+import { deleteRecordedTestUsers } from "./test-users";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -30,6 +32,16 @@ const SAFE = /^[A-Za-z0-9-]+$/;
 //   - runId 一致 → 同時並行で走る別 run の使用中ユーザーを巻き込まない
 //   - ドメイン一致 (TEST_EMAIL_DOMAIN) → 手で作ったユーザー (別ドメイン) を巻き込まない
 export default async function globalTeardown(): Promise<void> {
+  // デプロイ先: 本番 D1 には触らず、テストが記録したユーザーをアプリの API で削除する。
+  // 消せなかったユーザーがいれば run を失敗にする (アドレスはログに出るので手で消す)。
+  if (isDeployed) {
+    const failed = await deleteRecordedTestUsers();
+    if (failed.length > 0) {
+      throw new Error(`テストユーザーを削除できませんでした: ${failed.join(", ")}`);
+    }
+    return;
+  }
+
   loadEnvFallback();
   // process.env 側が CRLF 由来の \r 等を含む場合に備え、念のため trim してから検証する
   // (config がファイルを LF 以外で parse して値を流し込んだケースの保険)。
