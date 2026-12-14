@@ -238,7 +238,7 @@ pnpm exec tsc --noEmit --ignoreDeprecations 6.0
 - **knip** (`knip.json`) — 未使用 file / export / type / dependency / unresolved import を検出
 - **dependency-cruiser** (`.dependency-cruiser.cjs`) — `no-circular` (循環参照) + client⇔server 境界 + recommended hygiene
 
-両者は `pnpm check` に連結済み (`vp check && knip --no-config-hints && depcruise src --config .dependency-cruiser.cjs`) なので、**CI の `check` matrix task が
+両者は `pnpm check` に連結済み (`vp check && knip --no-config-hints && node scripts/depcruise.mjs`) なので、**CI の `check` matrix task が
 `pnpm check` を走らせるだけで自動的に gate になる** (`.github/workflows/ci.yml` は変更不要)。単体実行は
 `pnpm knip` / `pnpm depcruise`。本物の dead-code / 循環は同じ PR で解消し、gate は常に green を保つ。
 
@@ -253,23 +253,33 @@ pnpm exec tsc --noEmit --ignoreDeprecations 6.0
   pages.gen.ts が在るので「redundant」hint が出るが設定としては正しいので、`pnpm check` / `pnpm knip` は
   `--no-config-hints` で hint だけ抑制している (実エラーは従来どおり non-zero exit)。
 - `daisyui` は `src/client/styles/main.css` の `@plugin` 経由を knip が解決するため ignore 不要。
+- `ignoreDependencies: ["@swc/core"]` — dependency-cruiser が実行時に動的 require する parser で、
+  コードからの import が無いため knip には未使用に見える。
 - 誤検知は blanket ignore せず `ignore` / `ignoreDependencies` / `ignoreUnresolved` にピンポイント追記する。
 
 ### dependency-cruiser (`.dependency-cruiser.cjs`)
 
 - `dependency-cruiser/configs/recommended-strict` を土台に、`client-no-server` / `server-no-client` の
   2 ルールで SSR/CSR 境界を error 強制。走査対象は `src`。
-- `tsPreCompilationDeps: false` (既定) で **runtime import のみ** 追従する。これにより (1) 型のみの越境共有
-  (client→server の `import type`、例: pages.gen) は境界違反にならず、(2) CI で pages.gen.ts が不在でも
-  型 import を辿らないため `not-to-unresolvable` が誤発火しない。
+- **`parser: "swc"` (devDependency `@swc/core`)**。dependency-cruiser の tsc 抽出は TypeScript 7.0 の API に
+  対応しておらず (対応は TS 7.1 以降)、tsc のままだと `.ts` / `.tsx` を黙って読み飛ばして "0 modules cruised"
+  で成功扱いになる。swc は TypeScript に依存しない。`pnpm exec depcruise --info` で swc / `.ts` が ✔ か確認できる。
+- swc 抽出は `tsPreCompilationDeps` に関係なく **型 import も `type-only` 種別付きで辿る**。そのため:
+  - 境界 2 ルールは `to.dependencyTypesNot: ["type-only"]` で **runtime import のみ** を禁止する
+    (client→server の `import type`、例: pages.gen 経由の共有は境界違反にしない)
+  - recommended の `not-to-unresolvable` を同名ルールで上書きし、`~/client/pages.gen` (fresh CI では不在の
+    自動生成物) だけを対象外にする。生成済みのローカルでは `exclude` で落ちる
 - `enhancedResolveOptions` で package `exports` の subpath (`hono/csrf` / `better-auth/react` 等) を解決する
   (既定では exports を読まず unresolvable になる)。
-- `exclude`: test / story / 自動生成物 (`pages.gen.ts` / `worker-configuration.d.ts`)、および型専用で runtime 辺を
-  持たない `src/client/features/todos/types.ts` (knip 側で使用確認済み) を除外。
+- `exclude`: test / story / 自動生成物 (`pages.gen.ts` / `worker-configuration.d.ts`)。
+- **cruise 件数ガード** (`scripts/depcruise.mjs`): `pnpm depcruise` / `pnpm check` は depcruise を直接ではなく
+  この wrapper 経由で走らせる。違反を `err` 形式で表示したうえで、`src/` の解析対象ファイル (設定の `exclude`
+  を除く全ソース) が 1 つでも cruise されていなければ (0 件を含む) fail する。parser が再び無効化されて
+  素通りする事故を CI / ローカル両方で止めるため。
 
 ### 依存の追加・更新
 
-knip / dependency-cruiser とも devDependency。`saveExact` で exact 固定し `minimumReleaseAge` (7 日) の対象。
+knip / dependency-cruiser / @swc/core とも devDependency。`saveExact` で exact 固定し `minimumReleaseAge` (7 日) の対象。
 version を上げる時は「Supply chain policy」の手順に従い、`pnpm install --frozen-lockfile` が通ること・
 `node scripts/find-young-deps.mjs` の出力 (exact version 行) で `minimumReleaseAgeExclude` を全置換し、
 override 無しで install が通ることを確認する。
