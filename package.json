@@ -34,7 +34,7 @@
     "secrets:pull:local": "node scripts/secrets-pull.mjs local",
     "secrets:pull:prod": "node scripts/secrets-pull.mjs prod",
     "secrets:pull:ci": "node scripts/secrets-pull.mjs local .dev.vars",
-    "secrets:pull:ci:testmail": "node scripts/secrets-pull.mjs local .env --only-keys=TESTMAIL_API_KEY,TESTMAIL_NAMESPACE"
+    "secrets:pull:ci:deployed": "node scripts/secrets-pull.mjs local .env --only-keys=TESTMAIL_API_KEY,TESTMAIL_NAMESPACE,DEPLOYED_BASE_URL,DEPLOYED_EXPECTED_FROM_DOMAIN"
   },
   "dependencies": {
     "@hono/inertia": "0.8.1",

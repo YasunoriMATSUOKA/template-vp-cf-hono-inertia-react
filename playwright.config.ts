@@ -36,8 +36,8 @@ const mailpit = applyMailpitEnv();
 process.env.E2E_RUN_ID ??= `run${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
 
 // ローカル (既定): dev server・リレー・Mailpit を webServer で起動して全テストを回す。
-// デプロイ先 (E2E_TARGET=deployed、pnpm e2e:deployed): DEPLOYED_BASE_URL (env で渡す。e2e/target.ts
-// は import 時に読むので .env では効かない) に直接アクセスし、
+// デプロイ先 (E2E_TARGET=deployed、pnpm e2e:deployed): DEPLOYED_BASE_URL (1Password から pull した
+// .env。e2e/target.ts が読む) に直接アクセスし、
 // `@deployed` タグのテストだけを workers 1 で回す。メールは testmail.app で受け、
 // 作ったユーザーは global-teardown がアプリの API で削除する。
 const localWebServers = [

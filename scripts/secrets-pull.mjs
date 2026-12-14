@@ -22,7 +22,8 @@
 //
 // キーフィルタ (最小権限。指定したキーの行だけを inject する):
 //   `node secrets-pull.mjs local .env --only-keys=TESTMAIL_API_KEY,TESTMAIL_NAMESPACE`
-//   → `.env` に TESTMAIL_* だけを書く (デプロイ先 E2E に Cloudflare の資格情報を渡さない)
+//   → `.env` に TESTMAIL_* だけを書く (デプロイ先 E2E に Cloudflare の資格情報を渡さない。
+//   実際に使う組み合わせは package.json の secrets:pull:ci:deployed)
 
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";

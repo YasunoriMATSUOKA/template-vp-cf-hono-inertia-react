@@ -295,37 +295,38 @@ UI・API `58000-58999`)。compose・リレー・Playwright・`e2e/mailbox.ts` �
     宛先は `{TESTMAIL_NAMESPACE}.e2e-{prefix}-{runId}-...@inbox.testmail.app` (決まった接頭辞 `e2e-`)
   - Chromatic のスナップショットは撮らない (`disableAutoSnapshot`)
 - 本番でも回すテストを増やすときは `test("...", { tag: "@deployed" }, ...)` を付け、ユーザーを
-  作る / パスワードを変える箇所で `recordTestUser(email, password)` を呼ぶ (`signUpAndVerify` は呼び済み)
+  作る / パスワードを変える箇所で `recordTestUser(email, "<名前>")` を呼ぶ (`signUpAndVerify` は呼び済み)。
+  パスワードは `e2e/test-passwords.ts` の一覧に足し、記録には名前だけを書く (値をディスクに残さない)
 - 後片付け: `global-teardown.ts` が、記録したユーザーを Better Auth の
   `POST /api/auth/delete-user` (パスワード付き) で消す。本番 D1 には触らない。確認前に止まった
   ユーザーは確認メールを再送して踏んでから消す。user を消すと session / account / todos は
   schema の `onDelete: cascade` で消える。消せなかったら run を失敗にしてアドレスをログに出すので、
   `e2e-` で始まるそのユーザーを手で消す
-- 送信元: repo variable `DEPLOYED_EXPECTED_FROM_DOMAIN` を設定すると、届いたメールの From が
+- 送信元: `DEPLOYED_EXPECTED_FROM_DOMAIN` が空でなければ、届いたメールの From が
   そのドメインのアドレスか照合する (From はログにも `[mailbox] From: ...` と出る)
 - 頻度: `.github/workflows/e2e-deployed.yml` が **手動実行 (workflow_dispatch) と
   毎週月曜 09:00 JST**。1 run でおよそ 3 通 (確認 2 + リセット 1)
-- 秘密情報: `TESTMAIL_API_KEY` / `TESTMAIL_NAMESPACE` は 1Password の local vault の
-  `.env` 項目。CI では既存の `OP_SERVICE_ACCOUNT_TOKEN` で `pnpm secrets:pull:ci:testmail`
-  を実行し、`.env` にこの 2 行だけを書く (`--only-keys`。Cloudflare の資格情報は渡さない)
+- 設定の置き場所: すべて 1Password の `.env` 項目 (GitHub の Secrets / Variables には足さない)。
+  - `TESTMAIL_API_KEY` / `TESTMAIL_NAMESPACE`: testmail.app の API キーと namespace
+  - `DEPLOYED_BASE_URL`: デプロイ先の URL。空なら workflow は警告を出して skip する
+  - `DEPLOYED_EXPECTED_FROM_DOMAIN`: 確認メールの From に期待するドメイン。空なら照合しない
+  - CI では既存の `OP_SERVICE_ACCOUNT_TOKEN` で `pnpm secrets:pull:ci:deployed` を実行し、
+    `.env` にこの 4 行だけを書く (`--only-keys`。Cloudflare の資格情報は渡さない)
 
 **初期 setup (人手、1 回だけ)**:
 
-1. testmail.app の namespace と API キーを、1Password の `.env` 項目に
-   `TESTMAIL_API_KEY` / `TESTMAIL_NAMESPACE` として登録する。**local と prod の両方の vault** に要る
-   (値は同じでよい):
+1. 1Password の `.env` 項目に、上の 4 項目 (`TESTMAIL_API_KEY` / `TESTMAIL_NAMESPACE` /
+   `DEPLOYED_BASE_URL` / `DEPLOYED_EXPECTED_FROM_DOMAIN`) を登録する。**local と prod の両方の vault**
+   に要る (値は同じでよい。使わない項目も空の値で作っておく):
    - `template-vp-cf-hono-inertia-react-local`: CI の workflow と local の `pnpm secrets:pull` が読む
    - `template-vp-cf-hono-inertia-react-prod`: `.env.1password.tpl` は環境共通なので、
-     `pnpm secrets:pull:prod` もこの 2 項目を読む。無いと `op inject` が失敗する
-2. GitHub repo の **Settings → Secrets and variables → Actions → Variables** に登録する:
-   - `DEPLOYED_BASE_URL`: デプロイ先の URL (例 `https://<your-app>`)。未設定なら workflow は skip される
-   - `DEPLOYED_EXPECTED_FROM_DOMAIN` (任意): 確認メールの From のドメイン (例 `mail.example.com`)
-3. デプロイ後に **Actions → E2E (deployed) → Run workflow** で手動実行し、緑になることと
+     `pnpm secrets:pull:prod` もこの 4 項目を読む。無いと `op inject` が失敗する
+2. デプロイ後に **Actions → E2E (deployed) → Run workflow** で手動実行し、緑になることと
    ログの `[e2e cleanup] ...: deleted` を確かめる
 
-**ローカルから回す**: `.env` に TESTMAIL_* を pull 済みなら
-`DEPLOYED_BASE_URL=https://<your-app> pnpm e2e:deployed` (`DEPLOYED_BASE_URL` は env で渡す。
-`.env` には書かない)。本番にユーザーを作って消すので、むやみに回さない。
+**ローカルから回す**: `pnpm secrets:pull` で `.env` に上の 4 項目を pull 済みなら `pnpm e2e:deployed`
+(env で `DEPLOYED_BASE_URL` 等を渡せば `.env` より優先される)。本番にユーザーを作って消すので、
+むやみに回さない。
 
 ## Runtime hardening (Hono Worker 側の defense in depth)
 

@@ -7,3 +7,6 @@ CLOUDFLARE_D1_TOKEN=op://template-vp-cf-hono-inertia-react-${APP_ENV}/.env/CLOUD
 # デプロイ先 E2E (pnpm e2e:deployed) のメール受信。testmail.app の API キーと namespace。
 TESTMAIL_API_KEY=op://template-vp-cf-hono-inertia-react-${APP_ENV}/.env/TESTMAIL_API_KEY
 TESTMAIL_NAMESPACE=op://template-vp-cf-hono-inertia-react-${APP_ENV}/.env/TESTMAIL_NAMESPACE
+# デプロイ先 E2E の対象 URL と、確認メールの From に期待するドメイン (空なら照合しない)。
+DEPLOYED_BASE_URL=op://template-vp-cf-hono-inertia-react-${APP_ENV}/.env/DEPLOYED_BASE_URL
+DEPLOYED_EXPECTED_FROM_DOMAIN=op://template-vp-cf-hono-inertia-react-${APP_ENV}/.env/DEPLOYED_EXPECTED_FROM_DOMAIN

@@ -54,7 +54,7 @@ export async function waitForEmail(
     : await waitForMailpit(sentTo, receivedAfter, timeoutMs);
   if (isDeployed) {
     console.log(`[mailbox] From: ${message.from} / Subject: ${message.subject}`);
-    // 送信元ドメインの確認 (repo variable DEPLOYED_EXPECTED_FROM_DOMAIN を設定したときだけ)。
+    // 送信元ドメインの確認 (.env の DEPLOYED_EXPECTED_FROM_DOMAIN が空でないときだけ)。
     const expected = process.env.DEPLOYED_EXPECTED_FROM_DOMAIN;
     if (expected && !message.from.includes(`@${expected}`)) {
       throw new Error(`testmail: From (${message.from}) が @${expected} ではありません。`);
