@@ -82,7 +82,7 @@ TypeScript 6 系。テストは Vitest (unit) / Playwright (E2E) / Storybook + t
 
 ## Toolchain
 
-- Node `^20.19.0 || ^22.12.0 || >=24` (knip / dependency-cruiser の engines 要件に合わせた範囲。`engineStrict: true` のため範囲外の Node では install/run が fail する。CI / Workers Builds は Node 24)
+- Node `^22.18.0 || ^24.11.0 || >=26` (vite-plus 1.x と dependency-cruiser 18 の engines 要件の共通部分。Node 20 と 25 は対象外。`engineStrict: true` のため範囲外の Node では install/run が fail する。CI / Workers Builds は Node 24)
 - pnpm `11.1.3` (`packageManager` で固定、`engineStrict: true` で範囲外は install/run fail)
 - 推奨: `corepack enable` してから pnpm を呼ぶ (CI は packageManager から自動解決)
 
@@ -275,6 +275,21 @@ knip / dependency-cruiser とも devDependency。`saveExact` で exact 固定し
 version を上げる時は「Supply chain policy」の手順に従い、`pnpm install --frozen-lockfile` が通ること・
 `node scripts/find-young-deps.mjs` の出力 (exact version 行) で `minimumReleaseAgeExclude` を全置換し、
 override 無しで install が通ることを確認する。
+
+## Claude Code hooks (`.claude/settings.json`)
+
+- **PostToolUse** (`.claude/hooks/vp-check.sh`) — Edit / Write 後に `vp check`
+- **Stop** (`.claude/hooks/stop-verify.sh`) — turn 終了ごとに `vp check` と `vp test run --project unit`
+  を走らせ、失敗したら block して修正を促す (`asyncRewake`)。`node_modules/.bin/vp` が無い
+  (install 前の) worktree では何もしない
+
+Storybook test と Playwright e2e は Stop hook では**強制しない**。ローカルと CI のフォント差による
+画像比較の差分や、外部サービス (Mailosaur 等) の停止のように、エージェントには直せない失敗で
+毎ターン block されてループするため。両者は CI の `verify` job (`test-storybook` / `e2e`) で
+検証される。手元で確認する時は:
+
+- `pnpm test-storybook` (= `vp test run --project storybook`)
+- `pnpm e2e` (要 `.dev.vars`。`pnpm dev` を webServer として起動する)
 
 ## 触らないもの
 
