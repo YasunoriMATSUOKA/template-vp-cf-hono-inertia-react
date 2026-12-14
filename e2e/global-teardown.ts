@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { TEST_EMAIL_DOMAIN } from "./mailbox";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -21,36 +22,32 @@ function loadEnvFallback(): void {
   }
 }
 
-// serverId / runId は英数字 (+ハイフン) のみ想定。SQL リテラルへ直接埋め込むため軽く検証する。
+// runId は英数字 (+ハイフン) のみ想定。SQL リテラルへ直接埋め込むため軽く検証する。
 const SAFE = /^[A-Za-z0-9-]+$/;
 
-// 全テスト後に 1 度だけ走る。この run が、このプロジェクトの mailosaur サーバーに作った
-// テストユーザーだけをローカル D1 から削除し、実行ごとの累積をゼロにする。
+// 全テスト後に 1 度だけ走る。この run が作ったテストユーザーだけをローカル D1 から削除し、
+// 実行ごとの累積をゼロにする。
 //   - runId 一致 → 同時並行で走る別 run の使用中ユーザーを巻き込まない
-//   - serverId 一致 → 別 mailosaur サーバー / 実ユーザー (別ドメイン) を巻き込まない
+//   - ドメイン一致 (TEST_EMAIL_DOMAIN) → 手で作ったユーザー (別ドメイン) を巻き込まない
 export default async function globalTeardown(): Promise<void> {
   loadEnvFallback();
   // process.env 側が CRLF 由来の \r 等を含む場合に備え、念のため trim してから検証する
   // (config がファイルを LF 以外で parse して値を流し込んだケースの保険)。
-  const serverId = (process.env.MAILOSAUR_SERVER_ID ?? "").trim();
   const runId = (process.env.E2E_RUN_ID ?? "").trim();
 
-  // fail-safe: どちらか欠けたら何もしない (広域削除へフォールバックしない)。
-  if (!serverId || !runId) {
-    console.warn(
-      `[e2e teardown] skip cleanup: MAILOSAUR_SERVER_ID / E2E_RUN_ID が未設定 ` +
-        `(serverId=${serverId || "∅"}, runId=${runId || "∅"})`,
-    );
+  // fail-safe: runId が無ければ何もしない (広域削除へフォールバックしない)。
+  if (!runId) {
+    console.warn("[e2e teardown] skip cleanup: E2E_RUN_ID が未設定");
     return;
   }
-  if (!SAFE.test(serverId) || !SAFE.test(runId)) {
-    console.warn("[e2e teardown] skip cleanup: serverId/runId に想定外の文字が含まれます");
+  if (!SAFE.test(runId)) {
+    console.warn("[e2e teardown] skip cleanup: runId に想定外の文字が含まれます");
     return;
   }
 
-  // uniqueEmail() が生成するアドレスは `{prefix}-{runId}-{ts}-{rand}@{serverId}.mailosaur.net`。
+  // uniqueEmail() が生成するアドレスは `{prefix}-{runId}-{ts}-{rand}@e2e.test`。
   // runId はハイフンを含まない base36 なので、この区切りで一意に絞り込める。
-  const pattern = `%-${runId}-%@${serverId}.mailosaur.net`;
+  const pattern = `%-${runId}-%@${TEST_EMAIL_DOMAIN}`;
 
   // verification は user への FK が無いので個別に削除する。フローにより形式が異なる:
   //   - reset-password: identifier="reset-password:{token}", value={userId}
@@ -77,9 +74,7 @@ export default async function globalTeardown(): Promise<void> {
       { stdio: "inherit" },
     );
     if (res.status === 0) {
-      console.log(
-        `[e2e teardown] cleaned up test users for run ${runId} (@${serverId}.mailosaur.net)`,
-      );
+      console.log(`[e2e teardown] cleaned up test users for run ${runId} (@${TEST_EMAIL_DOMAIN})`);
       return;
     }
     // status=null は ENOENT (pnpm 不在) やシグナル kill 等。原因追跡のため signal / error も併記する。

@@ -1,9 +1,9 @@
 import { request } from "@playwright/test";
-import { findLink, waitForEmail } from "./mailosaur";
+import { findLink, waitForEmail } from "./mailbox";
 
 const BASE_URL = "http://localhost:5173";
 
-// API 経由でサインアップし、Mailosaur で確認リンクを踏んで emailVerified 済みユーザーを作る。
+// API 経由でサインアップし、Mailpit で確認リンクを踏んで emailVerified 済みユーザーを作る。
 // (UI を介さずテストの前提条件を整えるためのヘルパ)
 export async function signUpAndVerify(email: string, password: string): Promise<void> {
   // Better Auth は CSRF 防御として Origin ヘッダ必須

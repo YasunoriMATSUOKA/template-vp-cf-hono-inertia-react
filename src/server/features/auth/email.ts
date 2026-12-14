@@ -1,7 +1,7 @@
 // 認証メール (確認 / パスワードリセット / メールアドレス変更確認) の送信ユーティリティ。
 //
 // transport は環境で切り替わる:
-//   (1) E2E      : env.MAIL_RELAY_URL があればローカル Node リレー (→ Mailosaur SMTP) に POST
+//   (1) E2E      : env.MAIL_RELAY_URL があればローカル Node リレー (→ Mailpit) に POST
 //   (2) 本番      : Cloudflare Email Sending の send_email binding (env.SEND_EMAIL)
 //   (3) 素のdev   : 上記いずれも無ければ URL を console 出力 (実送信しない)
 //
@@ -34,7 +34,7 @@ export const renderHtml = (m: AuthEmail) => {
 };
 
 export async function sendAuthEmail(env: Env, msg: AuthEmail): Promise<void> {
-  // (1) ローカル dev / E2E: ローカルリレー経由で Mailosaur SMTP に実配信。
+  // (1) ローカル dev / E2E: ローカルリレー経由で Mailpit に実配信。
   // `import.meta.env.DEV` ガードにより、本番ビルド (wrangler deploy) ではこの分岐ごと
   // dead-code 除去される → 本番が誤ってリレー送信になることは構造的に起こり得ない。
   if (import.meta.env.DEV && env.MAIL_RELAY_URL) {
