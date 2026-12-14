@@ -78,3 +78,4 @@ Desktop.ini
 
 # === vp commit hooks (husky-style dispatcher; .vite-hooks/pre-commit 本体は commit) ===
 .vite-hooks/_/
+.vitest/
