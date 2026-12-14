@@ -89,6 +89,26 @@ describe("sendAuthEmail transport の振り分け", () => {
     });
   });
 
+  it("(2') send_email が失敗したらエラーコード付きで記録して throw する (URL は出さない)", async () => {
+    vi.stubEnv("DEV", false);
+    const error = Object.assign(new Error("recipient not allowed"), {
+      code: "E_RECIPIENT_PLAN_RESTRICTED",
+    });
+    const send = vi.fn(async () => {
+      throw error;
+    });
+    const env = { EMAIL_FROM: "from@e.test", SEND_EMAIL: { send } } as unknown as Env;
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(sendAuthEmail(env, sample)).rejects.toBe(error);
+
+    expect(logged).toHaveBeenCalledTimes(1);
+    const line = String(logged.mock.calls[0]![0]);
+    expect(line).toContain("code=E_RECIPIENT_PLAN_RESTRICTED");
+    expect(line).toContain(sample.to);
+    expect(line).not.toContain(sample.url);
+  });
+
   it("(3) dev かつ relay 無しなら実送信せず console 出力", async () => {
     vi.stubEnv("DEV", true);
     const log = vi.spyOn(console, "log").mockImplementation(() => {});

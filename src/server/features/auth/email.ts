@@ -33,6 +33,13 @@ export const renderHtml = (m: AuthEmail) => {
 </body></html>`;
 };
 
+// send_email binding のエラーから、原因の切り分けに要る部分 (name / code / message) だけを取り出す。
+function describeSendError(err: unknown): string {
+  if (!(err instanceof Error)) return `error=${String(err)}`;
+  const code = (err as { code?: unknown }).code;
+  return `error=${err.name}${code === undefined ? "" : ` code=${String(code)}`}: ${err.message}`;
+}
+
 export async function sendAuthEmail(env: Env, msg: AuthEmail): Promise<void> {
   // (1) ローカル dev / E2E: ローカルリレー経由で Mailpit に実配信。
   // `import.meta.env.DEV` ガードにより、本番ビルド (wrangler deploy) ではこの分岐ごと
@@ -55,13 +62,23 @@ export async function sendAuthEmail(env: Env, msg: AuthEmail): Promise<void> {
 
   // (2) 本番: Cloudflare Email Sending (send_email binding の builder オーバーロード)
   if (!import.meta.env.DEV && env.EMAIL_FROM) {
-    await env.SEND_EMAIL.send({
-      from: env.EMAIL_FROM,
-      to: msg.to,
-      subject: msg.subject,
-      text: renderText(msg),
-      html: renderHtml(msg),
-    });
+    try {
+      await env.SEND_EMAIL.send({
+        from: env.EMAIL_FROM,
+        to: msg.to,
+        subject: msg.subject,
+        text: renderText(msg),
+        html: renderHtml(msg),
+      });
+    } catch (err) {
+      // Better Auth は送信を background task で走らせ、失敗しても画面には成功を返す。
+      // 原因 (E_RECIPIENT_PLAN_RESTRICTED / E_DAILY_LIMIT_EXCEEDED など) を Workers Logs で
+      // 追えるよう、エラーコードを付けて出してから投げ直す (トークン付き URL は出さない)。
+      console.error(
+        `[auth-email] send_email で送信できませんでした (to=${msg.to} subject=${msg.subject} from=${env.EMAIL_FROM}) ${describeSendError(err)}`,
+      );
+      throw err;
+    }
     return;
   }
 

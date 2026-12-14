@@ -298,10 +298,13 @@ UI・API `58000-58999`)。compose・リレー・Playwright・`e2e/mailbox.ts` �
   作る / パスワードを変える箇所で `recordTestUser(email, "<名前>")` を呼ぶ (`signUpAndVerify` は呼び済み)。
   パスワードは `e2e/test-passwords.ts` の一覧に足し、記録には名前だけを書く (値をディスクに残さない)
 - 後片付け: `global-teardown.ts` が、記録したユーザーを Better Auth の
-  `POST /api/auth/delete-user` (パスワード付き) で消す。本番 D1 には触らない。確認前に止まった
-  ユーザーは確認メールを再送して踏んでから消す。user を消すと session / account / todos は
-  schema の `onDelete: cascade` で消える。消せなかったら run を失敗にしてアドレスをログに出すので、
-  `e2e-` で始まるそのユーザーを手で消す
+  `POST /api/auth/delete-user` (パスワード付き) で消す。本番 D1 には触らない。user を消すと
+  session / account / todos は schema の `onDelete: cascade` で消える。確認メールが届かず未確認の
+  まま止まったユーザーは API では消せないので、再送を待たずに run を失敗にし、本番 D1 で流す
+  `DELETE` 文をログに出す (人が `wrangler d1 execute --remote` で消す)
+- メールが届かないとき: 送信の失敗は画面には出ない (Better Auth が background で送るため)。
+  Workers Logs で `[auth-email] send_email で送信できませんでした` の行を探すと、エラーコード
+  (`E_RECIPIENT_PLAN_RESTRICTED` / `E_DAILY_LIMIT_EXCEEDED` など) が分かる
 - 送信元: `DEPLOYED_EXPECTED_FROM_DOMAIN` が空でなければ、届いたメールの From が
   そのドメインのアドレスか照合する (From はログにも `[mailbox] From: ...` と出る)
 - 頻度: `.github/workflows/e2e-deployed.yml` が **手動実行 (workflow_dispatch) と
