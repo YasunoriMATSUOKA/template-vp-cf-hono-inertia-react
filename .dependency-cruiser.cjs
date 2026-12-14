@@ -1,5 +1,6 @@
 // dependency-cruiser 設定 — 循環参照の防止 + client/server 境界の強制 + recommended hygiene。
-// 実行: `pnpm depcruise` (= depcruise src --config .dependency-cruiser.cjs)。`pnpm check` からも走る。
+// 実行: `pnpm depcruise` (= scripts/depcruise.mjs → depcruise src --config .dependency-cruiser.cjs
+// + cruise 件数ガード)。`pnpm check` からも走る。
 // 設計判断の詳細は CLAUDE.md「静的解析 (dead-code / 循環参照)」節を参照。
 
 /** @type {import("dependency-cruiser").IConfiguration} */
@@ -11,20 +12,33 @@ module.exports = {
     {
       name: "client-no-server",
       comment:
-        "SSR/CSR 境界: src/client は src/server を runtime import 禁止。型のみの共有 (pages.gen 経由) は tsPreCompilationDeps:false により対象外。",
+        "SSR/CSR 境界: src/client は src/server を runtime import 禁止。型のみの共有 (import type、pages.gen 経由など) は対象外。",
       severity: "error",
       from: { path: "^src/client/" },
-      to: { path: "^src/server/" },
+      to: { path: "^src/server/", dependencyTypesNot: ["type-only"] },
     },
     {
       name: "server-no-client",
-      comment: "SSR/CSR 境界: src/server は src/client を import 禁止。",
+      comment: "SSR/CSR 境界: src/server は src/client を runtime import 禁止。",
       severity: "error",
       from: { path: "^src/server/" },
-      to: { path: "^src/client/" },
+      to: { path: "^src/client/", dependencyTypesNot: ["type-only"] },
+    },
+    {
+      // recommended の同名ルールを上書き (named rule は属性単位で merge され、`to` は丸ごと差し替わる)。
+      // src/client/pages.gen.ts は @hono/inertia/vite が dev/build 中に生成する gitignore 物で、
+      // fresh CI の check task には存在しない。swc parser は型 import も辿るため、それへの
+      // `import type` だけを unresolvable の対象外にする (生成済みのローカルでは exclude で落ちる)。
+      name: "not-to-unresolvable",
+      to: { couldNotResolve: true, pathNot: "^~/client/pages\\.gen$" },
     },
   ],
   options: {
+    // TypeScript 7.0 の API では dependency-cruiser の tsc 抽出が動かず .ts/.tsx が丸ごと
+    // 読まれなかった (= "0 modules cruised" で素通り)。TypeScript に依存しない swc で解析する。
+    // swc 抽出は tsPreCompilationDeps に関係なく型 import も `type-only` 種別付きで辿るので、
+    // runtime だけを見たいルールは `dependencyTypesNot: ["type-only"]` で区別する。
+    parser: "swc",
     // ~ alias と Bundler resolution を tsconfig から解決する。
     tsConfig: { fileName: "tsconfig.json" },
     // hono/csrf・better-auth/react 等の package "exports" subpath を解決するため condition と
@@ -35,9 +49,6 @@ module.exports = {
       mainFields: ["module", "main", "types", "typings"],
       extensions: [".js", ".jsx", ".ts", ".tsx", ".d.ts"],
     },
-    // 型のみ import は辿らない (depcruise の既定)。これにより (1) 境界ルールは「実行時の
-    // 越境 import」だけを禁止する正しい意味論になり、(2) 自動生成で CI では不在の
-    // pages.gen.ts への型 import を辿らないため not-to-unresolvable が誤発火しない。
     tsPreCompilationDeps: false,
     doNotFollow: {
       path: "node_modules",
@@ -51,9 +62,6 @@ module.exports = {
         // 自動生成物 (gitignore)。pages.gen.ts は fresh CI では不在。
         "src/client/pages\\.gen\\.ts$",
         "worker-configuration\\.d\\.ts$",
-        // 型専用モジュール: PageProps から型を抽出するだけで runtime 辺を持たないため
-        // tsPreCompilationDeps:false では orphan に見える。knip で使用は確認済みの意図的構成。
-        "src/client/features/todos/types\\.ts$",
       ],
     },
   },
