@@ -147,7 +147,7 @@ Storybook と Playwright (E2E) の実行結果を [Chromatic](https://www.chroma
    - Actions 画面から起動する場合: **Run workflow** を押し、**"Use workflow from" に撮り直したい PR の
      ブランチを選ぶ**。既定の `main` のまま起動すると main のコードを撮ってしまい、PR の変更は反映されない
    - CLI の場合: `gh workflow run vis-baselines.yml --ref <PR のブランチ>`
-   (任意 ref を入力で受け取る方式は default branch の cache 汚染になるため使わない)
+     (任意 ref を入力で受け取る方式は default branch の cache 汚染になるため使わない)
 2. 完了後、artifact `vis-baselines-linux` を取り出す:
    `gh run download <run-id> -n vis-baselines-linux -D __vis__/linux/__baselines__/`
 3. `git status` / 画像ビューアで差分を人間が確認する (意図しない見た目の変化が無いか)
