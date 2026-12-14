@@ -6,8 +6,9 @@ import { TEST_PASSWORDS } from "./test-passwords";
 const PASSWORD = TEST_PASSWORDS.changeEmail;
 
 // 最後の /settings に写る「現在のメールアドレス」は run ごとに変わる (uniqueEmail) ので、
-// Chromatic の比較から外す。
-test.use({ ignoreSelectors: ['[data-testid="current-email"]'] });
+// Chromatic の比較から外す。アドレスの要素 (<strong>) だけを外すと、幅が baseline より短い run で
+// baseline 側の文字が ignore の外に出て差分になるので、行 (<p>、幅は常に全幅) ごと外す。
+test.use({ ignoreSelectors: ['[data-testid="current-email-row"]'] });
 
 test("メールアドレス変更: 旧アドレス確認 → 新アドレス確認 → 反映", async ({ page }) => {
   const oldEmail = uniqueEmail("change-old");

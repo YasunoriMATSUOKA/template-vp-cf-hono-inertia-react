@@ -3,7 +3,7 @@ import { assertLocalPartLength, deployedTag, randomBase36 } from "./test-email";
 
 // PR / README に書いた namespace の上限 (29 文字)。初回の本番 run の namespace は 28 文字だった。
 const NAMESPACE = "a".repeat(29);
-// playwright.config.ts が作る runId と同じ形 (`run` + 時刻 base36 8 桁 (2059 年まで) + 乱数 base36 最大 4 桁)。最長の形にする。
+// playwright.config.ts が作る runId と同じ形 (`run` + 時刻 base36 8 桁 (2059 年まで) + 乱数 base36 4 桁)。最長の形にする。
 const RUN_ID = `run${(36 ** 8 - 1).toString(36)}${(999_999).toString(36)}`;
 
 describe("assertLocalPartLength", () => {

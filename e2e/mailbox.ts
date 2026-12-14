@@ -33,7 +33,8 @@ export function uniqueEmail(prefix: string): string {
     const tag = deployedTag(prefix, runId, randomBase36());
     return assertLocalPartLength(`${requireEnv("TESTMAIL_NAMESPACE")}.${tag}@inbox.testmail.app`);
   }
-  const unique = `${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`;
+  // 乱数は 6 桁に揃え、アドレスの長さを run ごとにぶれさせない (画面に写るので Chromatic の差分対策)。
+  const unique = `${Date.now()}-${String(Math.floor(Math.random() * 1_000_000)).padStart(6, "0")}`;
   return assertLocalPartLength(`${prefix}-${runId}-${unique}@${TEST_EMAIL_DOMAIN}`);
 }
 
