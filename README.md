@@ -78,9 +78,9 @@ template ファイルとスクリプトは変更不要。`secrets:pull:<env>` �
 ### CI (GitHub Actions) からの pull
 
 CI も **`template-vp-cf-hono-inertia-react-local` vault を流用**する (CI 専用 vault は
-作らない)。e2e では Worker ランタイム秘密 (`.dev.vars` Item) に加えて Mailosaur 資格情報
-(`.env` Item の `MAILOSAUR_*`) も要るため、`secrets:pull:ci` は `.dev.vars` と `.env` の
-両方を pull する。Service Account は local vault に read-only でスコープして発行する。
+作らない)。e2e が要るのは Worker ランタイム秘密 (`.dev.vars` Item) だけなので、
+`secrets:pull:ci` は `.dev.vars` のみを pull する (メール受信の Mailpit は秘密情報不要)。
+Service Account は local vault に read-only でスコープして発行する。
 
 **初期 setup (1 回だけ)**:
 
@@ -205,10 +205,10 @@ Google OAuth に加えて email + password 認証を提供する。認証メー�
 | 環境                                         | transport                                       | メール確認 (`requireEmailVerification`) |
 | -------------------------------------------- | ----------------------------------------------- | --------------------------------------- |
 | 本番 (`wrangler deploy`)                     | Cloudflare Email Sending (`send_email` binding) | 必須                                    |
-| ローカル dev / E2E (`pnpm dev` / `pnpm e2e`) | ローカル Node リレー → Mailosaur SMTP           | 必須                                    |
+| ローカル dev / E2E (`pnpm dev` / `pnpm e2e`) | ローカル Node リレー → Mailpit (docker)         | 必須                                    |
 
-**方針: ローカルは常に実メール送信 (Mailosaur)**。`pnpm dev` は `scripts/dev.mjs` 経由で
-メールリレー + Worker を同時起動し、認証メールが実際に Mailosaur へ届く (= 本番と同じ
+**方針: ローカルは常に実メール送信 (Mailpit で受信)**。`pnpm dev` は `scripts/dev.mjs` 経由で
+Mailpit + メールリレー + Worker を同時起動し、認証メールが実際に Mailpit へ届く (= 本番と同じ
 「確認必須」挙動でローカル検証できる)。素の console 出力モードは廃止 (フォールバックとしては残存)。
 
 切替シグナルは `env.MAIL_RELAY_URL` (ローカルでは `.dev.vars` に常設) と本番ビルド判定。
@@ -221,50 +221,44 @@ DB マイグレーションは不要 (`user.emailVerified` / `verification` / `a
 
 ### 本番でメールを送る (Cloudflare Email Sending) — 手作業
 
-1. Cloudflare dashboard → **Email → Email Routing** で送信ドメインを onboard
-   (DNS に MX / SPF(TXT) / DKIM を設定し検証)。onboard 後は任意の宛先へ送信できる。
+1. Cloudflare dashboard → **Email → Email Sending** で送信ドメインを onboard
+   (DNS に SPF(TXT) / DKIM を設定し検証)。Email Routing だけの onboard では、確認済み
+   destination address 宛にしか送れない (legacy 経路)。
+   任意の宛先へ送れるのは **Workers Paid プラン**のみ (Free は確認済み destination address 宛のみ。
+   宛先制限に当たると `send()` が `E_RECIPIENT_PLAN_RESTRICTED` で失敗する)。
 2. `wrangler.jsonc` の `send_email` binding (`SEND_EMAIL`) がそのドメインを使う。
 3. 送信元 `EMAIL_FROM` を**そのドメイン上のアドレス**にし、prod の Worker var/secret に登録する。
 4. **onboard 前に `send_email` binding 付きで deploy しない** (ドメイン未検証だと `send()` が失敗する)。
 
 ### ローカル dev / E2E でのメール経路
 
-`MAIL_RELAY_URL` は `.dev.vars` に常設 (`http://localhost:3001/send`)。`pnpm dev` /
-`pnpm e2e` はともに **メールリレー (`scripts/mail-relay.mjs`, port 3001) + Worker** を
-`scripts/dev.mjs` で同時起動する (Playwright も `pnpm dev` を webServer として使うだけ)。
-Worker が送る認証メールはリレー → **Mailosaur SMTP** に転送され (送信ドメイン不要)、
-E2E では Playwright が Mailosaur API で受信して確認/リセット/変更リンクを踏む。
+`MAIL_RELAY_URL` は `.dev.vars` に常設 (`http://localhost:3001/send`)。Worker が送る認証メールは
+**メールリレー (`scripts/mail-relay.mjs`, port 3001) → Mailpit の SMTP** に届く。Mailpit は
+[`compose.yaml`](compose.yaml) で定義したローカルのメール受信サーバで、宛先によらず全メールを
+捕捉する (送信ドメインも資格情報も不要)。
+
+- `pnpm dev`: `scripts/dev.mjs` が `docker compose up mailpit`・リレー・Worker を同時起動する。
+  docker が無い場合は警告を出して Mailpit 抜きで起動する (メールは届かない)。
+- `pnpm e2e`: Playwright が Mailpit・リレー・Worker を別々の webServer として起動し、
+  `e2e/mailbox.ts` が Mailpit の REST API でメールを読んで確認/リセット/変更リンクを踏む。
+  CI (GitHub-hosted runner) も docker で同じように動く。
+
+前提は **docker (compose v2)** のみ。Mailpit のホスト側ポートは既定で SMTP `51025` / UI・API
+`58025`。他プロジェクトと衝突する場合は `MAILPIT_SMTP_PORT` / `MAILPIT_HTTP_PORT` を env か
+`.env` で上書きする (compose・リレー・Playwright が同じ値を読む)。
 
 対象フロー: `e2e/auth-signup-verify.spec.ts` / `auth-password-reset.spec.ts` /
 `auth-change-email.spec.ts` / `auth-change-password.spec.ts`、および `global-setup.ts`
-(todos 用の検証済みユーザー生成)。
-
-**秘密の置き場所**: Mailosaur 資格情報は **Worker ランタイムには渡らない**テスト基盤専用なので、
-`.dev.vars` (Wrangler runtime) ではなく **`.env` (Node ツール用) 側**に置く (Playwright と
-リレーが `.env` を parse して参照)。これにより Worker の `Env` 型が汚れず、Mailosaur を本番
-Cloudflare に登録する必要も無い。`EMAIL_FROM` だけは本番の送信元として `.dev.vars` (= 本番 Worker
-var) 側に置く。
-
-**手作業 (1 回だけ)**: [Mailosaur](https://mailosaur.com) でアカウント + Server を作成し、
-1Password の **`.env` Item** に以下を登録する (`.env.1password.tpl` 参照):
-
-- `MAILOSAUR_API_KEY` / `MAILOSAUR_SERVER_ID`
-- `MAILOSAUR_SMTP_HOST` / `MAILOSAUR_SMTP_PORT` / `MAILOSAUR_SMTP_USER` / `MAILOSAUR_SMTP_PASS`
-
-> `op inject` は参照 field が 1 つでも欠けると全体が fail する。**E2E を実行しない環境でも**
-> これら 6 field を 1Password の `.env` Item に作成しておくこと (値は空文字で可)。空なら
-> `secrets:pull` は通り、`pnpm e2e` 実行時に `global-setup` が「未設定」を明示して止まる。
-
-登録後 `pnpm secrets:pull:local` で `.env` / `.dev.vars` を再生成し、`pnpm dev` または
-`pnpm e2e` を実行する。CI は既存 e2e task の 1Password 注入 (`secrets:pull:ci` =
-`.dev.vars` + `.env` を pull) でこれらを取得する (workflow の step 構成は不変)。
+(todos 用の検証済みユーザー生成)。テストユーザーは `{prefix}-{runId}-...@e2e.test` で作られ、
+`global-teardown.ts` がその run の分だけローカル D1 から削除する。
 
 ### ローカルで実メールを手で確認する
 
-`pnpm dev` を起動した状態でブラウザからサインアップ等を行うと、認証メールが Mailosaur に
-届く (dashboard で本文・リンクを確認)。メール内リンクは `APP_URL` (= `http://localhost:5173/...`)
-なのでローカルのブラウザで開けば確認フローが完了する。終了は **Ctrl+C** で、リレー・Worker・
-workerd まで含めてまとめて停止する (`scripts/dev.mjs` がプロセスグループごと kill する)。
+`pnpm dev` を起動した状態でブラウザからサインアップ等を行うと、認証メールが Mailpit に
+届く。<http://localhost:58025> の Mailpit UI で本文・リンクを確認できる。メール内リンクは
+`APP_URL` (= `http://localhost:5173/...`) なのでローカルのブラウザで開けば確認フローが完了する。
+終了は **Ctrl+C** で、Mailpit・リレー・Worker・workerd まで含めてまとめて停止する
+(`scripts/dev.mjs` がプロセスグループごと止める)。
 
 > `MAIL_RELAY_URL` が立っているので `requireEmailVerification` が有効。サインアップ後はメール
 > 確認が必須で、確認済みアカウントでのみメール変更が「旧 → 新」の 2 段階フローになる。

@@ -3,7 +3,7 @@ import { sendAuthEmail } from "./email";
 
 // 実送信できる環境でのみメール確認を必須化する。
 //   - 本番ビルド (!import.meta.env.DEV): Cloudflare send_email binding で送信
-//   - E2E (env.MAIL_RELAY_URL あり): ローカルリレー → Mailosaur SMTP で送信
+//   - E2E (env.MAIL_RELAY_URL あり): ローカルリレー → Mailpit で受信
 // 素のローカル dev は実送信しない (console 出力) ため確認不要にして開発摩擦を避ける。
 const emailEnforced = (env: Env) => !import.meta.env.DEV || Boolean(env.MAIL_RELAY_URL);
 

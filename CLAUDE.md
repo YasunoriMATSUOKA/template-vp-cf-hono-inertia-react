@@ -218,7 +218,9 @@ branch protection が merge をブロックするため **Cloudflare には到�
 ## Testing layers
 
 - **Vitest** (`pnpm test:run`) — unit、`vitest.config.ts`
-- **Playwright** (`pnpm e2e`) — E2E、`playwright.config.ts`、artifact は `test-results/` / `playwright-report/`
+- **Playwright** (`pnpm e2e`) — E2E、`playwright.config.ts`、artifact は `test-results/` / `playwright-report/`。
+  認証メールは Mailpit (`compose.yaml`、docker 必須) で受信し `e2e/mailbox.ts` が REST API で読む。
+  Mailpit は Playwright の webServer が `docker compose up mailpit` で起動する (CI も同じ。秘密情報は不要)
 - **Storybook + test-runner** (`pnpm test-storybook`) — visual + interaction、
   `storybook-addon-vis` で `__vis__/linux/__baselines__/` に screenshot diff。
   **撮影サイズは FHD 1920x1080 で固定** (`.storybook/preview.ts` の viewport global)。

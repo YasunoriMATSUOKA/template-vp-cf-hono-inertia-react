@@ -1,6 +1,6 @@
 import { test, expect } from "@chromatic-com/playwright";
 import { signUpAndVerify } from "./auth-helpers";
-import { findLink, uniqueEmail, waitForEmail } from "./mailosaur";
+import { findLink, uniqueEmail, waitForEmail } from "./mailbox";
 
 const PASSWORD = "e2e-change-pw-1234";
 
