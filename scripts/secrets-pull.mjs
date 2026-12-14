@@ -19,6 +19,11 @@
 // ファイルフィルタ (省略時は全 target を pull):
 //   `node secrets-pull.mjs ci .dev.vars` → `.dev.vars` のみ生成 (CI で `.env` が
 //   不要な場合などに使う)
+//
+// キーフィルタ (最小権限。指定したキーの行だけを inject する):
+//   `node secrets-pull.mjs local .env --only-keys=TESTMAIL_API_KEY,TESTMAIL_NAMESPACE`
+//   → `.env` に TESTMAIL_* だけを書く (デプロイ先 E2E に Cloudflare の資格情報を渡さない。
+//   実際に使う組み合わせは package.json の secrets:pull:ci:deployed)
 
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
@@ -26,7 +31,10 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
 const appEnv = process.argv[2] ?? process.env.APP_ENV ?? "local";
-const onlyFiles = new Set(process.argv.slice(3));
+const rest = process.argv.slice(3);
+const keysArg = rest.find((a) => a.startsWith("--only-keys="));
+const onlyKeys = keysArg ? new Set(keysArg.slice("--only-keys=".length).split(",")) : null;
+const onlyFiles = new Set(rest.filter((a) => !a.startsWith("--")));
 
 const allTargets = [
   { tpl: ".env.1password.tpl", out: ".env" },
@@ -45,7 +53,19 @@ if (targets.length === 0) {
 const tmpDir = mkdtempSync(join(tmpdir(), "secrets-pull-"));
 try {
   for (const { tpl, out } of targets) {
-    const content = readFileSync(tpl, "utf8").replaceAll("${APP_ENV}", appEnv);
+    let content = readFileSync(tpl, "utf8").replaceAll("${APP_ENV}", appEnv);
+    if (onlyKeys) {
+      const lines = content.split(/\r?\n/).filter((line) => {
+        const m = line.match(/^([A-Z_][A-Z0-9_]*)=/);
+        return m && onlyKeys.has(m[1]);
+      });
+      const missing = [...onlyKeys].filter((k) => !lines.some((l) => l.startsWith(`${k}=`)));
+      if (missing.length > 0) {
+        console.error(`${tpl} に無いキー: ${missing.join(", ")}`);
+        process.exit(1);
+      }
+      content = `${lines.join("\n")}\n`;
+    }
     const tmpFile = join(tmpDir, basename(tpl));
     writeFileSync(tmpFile, content);
 

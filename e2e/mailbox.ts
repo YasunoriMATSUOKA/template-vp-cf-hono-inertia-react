@@ -1,13 +1,19 @@
-// E2E のメール受信。ローカル / CI では Mailpit (compose.yaml) の REST API を読む。
-// Worker → scripts/mail-relay.mjs → Mailpit SMTP の順で届いたメールを取得する。
+// E2E のメール受信。実行先 (e2e/target.ts) で受信先を切り替える:
+//   - ローカル / CI: Mailpit (compose.yaml) の REST API。
+//     Worker → scripts/mail-relay.mjs → Mailpit SMTP の順で届く。宛先は `...@e2e.test`
+//   - デプロイ先: testmail.app の JSON API。本番の Cloudflare Email Sending から届く。
+//     宛先は `{TESTMAIL_NAMESPACE}.e2e-...@inbox.testmail.app`
+// spec 側は uniqueEmail / waitForEmail / findLink だけを使い、受信先を意識しない。
 import { mailpitEnv } from "../scripts/mailpit-env.mjs";
+import { isDeployed } from "./target";
 
-// この worktree の Mailpit (playwright.config.ts が env に入れた値。未設定ならハッシュから導く)。
-const mailpitUrl = `http://127.0.0.1:${mailpitEnv().MAILPIT_HTTP_PORT}`;
-
-// テストユーザーのメールドメイン。global-teardown がこのドメインで D1 を掃除する。
+// テストユーザーのメールドメイン (ローカル)。global-teardown がこのドメインで D1 を掃除する。
 // `.test` は予約 TLD なので実在の宛先と衝突しない。
 export const TEST_EMAIL_DOMAIN = "e2e.test";
+
+// デプロイ先のテストユーザーの tag に付ける決まった接頭辞。後片付けに漏れたユーザーを
+// アドレスから見分けられるようにする (`{namespace}.e2e-...@inbox.testmail.app`)。
+const DEPLOYED_TAG_PREFIX = "e2e-";
 
 // この run 固有の ID (playwright.config.ts が全ワーカー共通で process.env に設定する)。
 // 生成アドレスに埋め込むことで、global-teardown が「自分の run が作ったユーザー」だけを
@@ -15,22 +21,25 @@ export const TEST_EMAIL_DOMAIN = "e2e.test";
 // teardown 側の `LIKE '%-{runId}-%'` 区切りが一意に効く。
 const runId = process.env.E2E_RUN_ID ?? "norun";
 
-// `{prefix}-{runId}-{unique}@e2e.test` 形式の使い捨てアドレスを生成する。
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} が未設定です (1Password の .env 項目から pull する)。`);
+  return value;
+}
+
+// 使い捨てアドレスを生成する。
+//   ローカル    : `{prefix}-{runId}-{unique}@e2e.test`
+//   デプロイ先  : `{namespace}.e2e-{prefix}-{runId}-{unique}@inbox.testmail.app`
 export function uniqueEmail(prefix: string): string {
   const unique = `${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`;
-  return `${prefix}-${runId}-${unique}@${TEST_EMAIL_DOMAIN}`;
+  const local = `${prefix}-${runId}-${unique}`;
+  if (isDeployed) {
+    return `${requireEnv("TESTMAIL_NAMESPACE")}.${DEPLOYED_TAG_PREFIX}${local}@inbox.testmail.app`;
+  }
+  return `${local}@${TEST_EMAIL_DOMAIN}`;
 }
 
-export type ReceivedEmail = { subject: string; text: string; html: string };
-
-type SearchResult = { messages?: { ID: string; Created: string }[] };
-type MessageDetail = { Subject?: string; Text?: string; HTML?: string };
-
-async function getJson<T>(pathAndQuery: string): Promise<T> {
-  const res = await fetch(`${mailpitUrl}${pathAndQuery}`);
-  if (!res.ok) throw new Error(`Mailpit API ${pathAndQuery} responded ${res.status}`);
-  return (await res.json()) as T;
-}
+export type ReceivedEmail = { from: string; subject: string; text: string; html: string };
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -38,7 +47,56 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export async function waitForEmail(
   sentTo: string,
   receivedAfter?: Date,
-  timeoutMs = 30_000,
+  timeoutMs = isDeployed ? 120_000 : 30_000,
+): Promise<ReceivedEmail> {
+  const message = isDeployed
+    ? await waitForTestmail(sentTo, receivedAfter, timeoutMs)
+    : await waitForMailpit(sentTo, receivedAfter, timeoutMs);
+  if (isDeployed) {
+    console.log(`[mailbox] From: ${message.from} / Subject: ${message.subject}`);
+    // 送信元ドメインの確認 (.env の DEPLOYED_EXPECTED_FROM_DOMAIN が空でないときだけ)。
+    const expected = process.env.DEPLOYED_EXPECTED_FROM_DOMAIN;
+    if (expected && !message.from.includes(`@${expected}`)) {
+      throw new Error(`testmail: From (${message.from}) が @${expected} ではありません。`);
+    }
+  }
+  return message;
+}
+
+// メール本文中の URL から、includes を含む最初のものを返す。
+// メールリレーは text のみ転送するので text を優先し、html があれば併せて見る。
+export function findLink(message: ReceivedEmail, includes: string): string {
+  const urls = `${message.text}\n${message.html}`.match(/https?:\/\/[^\s"'<>]+/g) ?? [];
+  const found = urls.map((u) => u.replace(/&amp;/g, "&")).find((u) => u.includes(includes));
+  if (!found) {
+    throw new Error(`mailbox: "${includes}" を含むリンクが見つかりませんでした。`);
+  }
+  return found;
+}
+
+// --- Mailpit (ローカル / CI) ---
+
+// この worktree の Mailpit (playwright.config.ts が env に入れた値。未設定ならハッシュから導く)。
+const mailpitUrl = () => `http://127.0.0.1:${mailpitEnv().MAILPIT_HTTP_PORT}`;
+
+type SearchResult = { messages?: { ID: string; Created: string }[] };
+type MessageDetail = {
+  From?: { Address?: string };
+  Subject?: string;
+  Text?: string;
+  HTML?: string;
+};
+
+async function getJson<T>(pathAndQuery: string): Promise<T> {
+  const res = await fetch(`${mailpitUrl()}${pathAndQuery}`);
+  if (!res.ok) throw new Error(`Mailpit API ${pathAndQuery} responded ${res.status}`);
+  return (await res.json()) as T;
+}
+
+async function waitForMailpit(
+  sentTo: string,
+  receivedAfter: Date | undefined,
+  timeoutMs: number,
 ): Promise<ReceivedEmail> {
   const query = encodeURIComponent(`to:"${sentTo}"`);
   const deadline = Date.now() + timeoutMs;
@@ -48,20 +106,62 @@ export async function waitForEmail(
     const hit = messages.find((m) => !receivedAfter || new Date(m.Created) >= receivedAfter);
     if (hit) {
       const msg = await getJson<MessageDetail>(`/api/v1/message/${hit.ID}`);
-      return { subject: msg.Subject ?? "", text: msg.Text ?? "", html: msg.HTML ?? "" };
+      return {
+        from: msg.From?.Address ?? "",
+        subject: msg.Subject ?? "",
+        text: msg.Text ?? "",
+        html: msg.HTML ?? "",
+      };
     }
     await sleep(500);
   }
   throw new Error(`Mailpit: ${sentTo} 宛のメールが ${timeoutMs}ms 以内に届きませんでした。`);
 }
 
-// メール本文中の URL から、includes を含む最初のものを返す。
-// メールリレーは text のみ転送するので text を優先し、html があれば併せて見る。
-export function findLink(message: ReceivedEmail, includes: string): string {
-  const urls = `${message.text}\n${message.html}`.match(/https?:\/\/[^\s"'<>]+/g) ?? [];
-  const found = urls.map((u) => u.replace(/&amp;/g, "&")).find((u) => u.includes(includes));
-  if (!found) {
-    throw new Error(`Mailpit: "${includes}" を含むリンクが見つかりませんでした。`);
+// --- testmail.app (デプロイ先) ---
+// API: https://testmail.app/docs/ (GET /api/json?apikey&namespace&tag&timestamp_from)
+// livequery は 60 秒ごとの 307 リダイレクトで待つ方式なので、扱いの簡単なポーリングにしている。
+
+type TestmailResponse = {
+  result: string;
+  message?: string;
+  emails?: { from: string; subject: string; text: string; html: string; timestamp: number }[];
+};
+
+async function waitForTestmail(
+  sentTo: string,
+  receivedAfter: Date | undefined,
+  timeoutMs: number,
+): Promise<ReceivedEmail> {
+  const namespace = requireEnv("TESTMAIL_NAMESPACE");
+  const tag = sentTo.slice(`${namespace}.`.length, sentTo.indexOf("@"));
+  const params = new URLSearchParams({
+    apikey: requireEnv("TESTMAIL_API_KEY"),
+    namespace,
+    tag,
+    limit: "10",
+  });
+  // ランナーと testmail のサーバの時計のずれを 1 秒だけ吸収する。
+  if (receivedAfter) params.set("timestamp_from", String(receivedAfter.getTime() - 1_000));
+  const deadline = Date.now() + timeoutMs;
+  let lastError = "";
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(`https://api.testmail.app/api/json?${params}`, {
+        signal: AbortSignal.timeout(30_000),
+      });
+      const body = (await res.json()) as TestmailResponse;
+      if (body.result !== "success") throw new Error(body.message ?? `HTTP ${res.status}`);
+      const latest = (body.emails ?? []).sort((a, b) => b.timestamp - a.timestamp)[0];
+      if (latest) {
+        return { from: latest.from, subject: latest.subject, text: latest.text, html: latest.html };
+      }
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
+    }
+    await sleep(5_000);
   }
-  return found;
+  throw new Error(
+    `testmail: ${sentTo} 宛のメールが ${timeoutMs}ms 以内に届きませんでした。${lastError}`,
+  );
 }

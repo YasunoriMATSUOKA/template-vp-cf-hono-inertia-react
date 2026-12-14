@@ -50,6 +50,10 @@ export const createAuth = (env: Env) =>
     // ログイン後のメールアドレス変更。確認は現在(旧)アドレスへ送られ、
     // 承認後に新アドレスへ verification (上記 sendVerificationEmail) が飛ぶ。
     user: {
+      // アカウント削除 (POST /api/auth/delete-user)。ログイン済みで、パスワードを送るか
+      // セッションが新しい (既定 1 日以内) 場合だけ削除できる。UI はまだ無く、デプロイ先 E2E
+      // (pnpm e2e:deployed) が作ったテストユーザーを後片付けで消すのに使う。
+      deleteUser: { enabled: true },
       changeEmail: {
         enabled: true,
         sendChangeEmailConfirmation: async ({ user, newEmail, url }) => {

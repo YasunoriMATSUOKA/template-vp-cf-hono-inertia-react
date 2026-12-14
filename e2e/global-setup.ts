@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { findLink, uniqueEmail, waitForEmail } from "./mailbox";
+import { BASE_URL, isDeployed } from "./target";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -13,14 +14,15 @@ export const STORAGE_STATE = path.join(__dirname, ".auth/storage-state.json");
 export const AVATAR_STORAGE_STATE = path.join(__dirname, ".auth/avatar-storage-state.json");
 export const TEST_PASSWORD = "e2e-test-password-1234";
 
-const BASE_URL = "http://localhost:5173";
-
 // chromium-authenticated プロジェクト (todos.spec.ts / avatar-menu.spec.ts) 用に、
 // メール確認まで完了した検証済みユーザーのセッションを storageState として用意する。
 // 本番同様 requireEmailVerification が有効 (MAIL_RELAY_URL あり) なので、
 // サインアップ → Mailpit で確認メール取得 → verify リンク (autoSignInAfterVerification)
 // の完全フローを通してから cookie を保存する。
 export default async function globalSetup() {
+  // デプロイ先では @deployed のテストだけを回し、認証済みプロジェクト (todos 等) は使わないので
+  // ユーザーを作らない (本番に余計なユーザーとメールを増やさない)。
+  if (isDeployed) return;
   fs.mkdirSync(path.dirname(STORAGE_STATE), { recursive: true });
   await Promise.all([
     createVerifiedSession("todos-user", "E2E Todos User", STORAGE_STATE),

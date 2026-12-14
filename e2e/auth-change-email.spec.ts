@@ -1,8 +1,9 @@
 import { test, expect } from "@chromatic-com/playwright";
 import { signUpAndVerify } from "./auth-helpers";
 import { findLink, uniqueEmail, waitForEmail } from "./mailbox";
+import { TEST_PASSWORDS } from "./test-passwords";
 
-const PASSWORD = "e2e-change-pw-1234";
+const PASSWORD = TEST_PASSWORDS.changeEmail;
 
 // 最後の /settings に写る「現在のメールアドレス」は run ごとに変わる (uniqueEmail) ので、
 // Chromatic の比較から外す。
@@ -11,7 +12,7 @@ test.use({ ignoreSelectors: ['[data-testid="current-email"]'] });
 test("メールアドレス変更: 旧アドレス確認 → 新アドレス確認 → 反映", async ({ page }) => {
   const oldEmail = uniqueEmail("change-old");
   const newEmail = uniqueEmail("change-new");
-  await signUpAndVerify(oldEmail, PASSWORD);
+  await signUpAndVerify(oldEmail, "changeEmail");
 
   // ログイン
   await page.goto("/login");
