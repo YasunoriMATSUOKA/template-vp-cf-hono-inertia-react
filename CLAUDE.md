@@ -82,7 +82,7 @@ TypeScript 6 系。テストは Vitest (unit) / Playwright (E2E) / Storybook + t
 
 ## Toolchain
 
-- Node `^20.19.0 || ^22.12.0 || >=24` (knip / dependency-cruiser の engines 要件に合わせた範囲。`engineStrict: true` のため範囲外の Node では install/run が fail する。CI / Workers Builds は Node 24)
+- Node `^22.18.0 || ^24.11.0 || >=26` (vite-plus 1.x と dependency-cruiser 18 の engines 要件の共通部分。Node 20 と 25 は対象外。`engineStrict: true` のため範囲外の Node では install/run が fail する。CI / Workers Builds は Node 24)
 - pnpm `11.1.3` (`packageManager` で固定、`engineStrict: true` で範囲外は install/run fail)
 - 推奨: `corepack enable` してから pnpm を呼ぶ (CI は packageManager から自動解決)
 
