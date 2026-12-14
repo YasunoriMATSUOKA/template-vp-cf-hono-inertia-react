@@ -34,23 +34,29 @@ test(
   },
 );
 
-test("未確認のままではログインできず、確認メール再送できる", async ({ page }) => {
-  const email = uniqueEmail("unverified");
+test.describe(() => {
+  // 最後の /login のメール欄に入力したアドレス (uniqueEmail、run ごとに変わる) が残るので、
+  // Chromatic の比較から外す。
+  test.use({ ignoreSelectors: ['input[type="email"]'] });
 
-  // サインアップ (確認メールは送られるが踏まない)
-  await page.goto("/login");
-  await page.getByRole("button", { name: "新規登録", exact: true }).click();
-  await page.getByPlaceholder("メールアドレス").fill(email);
-  await page.getByPlaceholder("パスワード (8 文字以上)").fill(PASSWORD);
-  await page.getByRole("button", { name: "アカウント作成" }).click();
-  await expect(page.getByText("確認メールを送信しました")).toBeVisible();
+  test("未確認のままではログインできず、確認メール再送できる", async ({ page }) => {
+    const email = uniqueEmail("unverified");
 
-  // 未確認のままログインを試みる → 未確認警告 + 再送ボタン
-  await page.getByRole("button", { name: "ログイン", exact: true }).click();
-  await page.getByPlaceholder("メールアドレス").fill(email);
-  await page.getByPlaceholder("パスワード").fill(PASSWORD);
-  await page.getByRole("button", { name: "メールアドレスでログイン" }).click();
-  await expect(page.getByText("メールアドレスが未確認です")).toBeVisible();
-  await page.getByRole("button", { name: "確認メールを再送" }).click();
-  await expect(page.getByText("確認メールを再送しました")).toBeVisible();
+    // サインアップ (確認メールは送られるが踏まない)
+    await page.goto("/login");
+    await page.getByRole("button", { name: "新規登録", exact: true }).click();
+    await page.getByPlaceholder("メールアドレス").fill(email);
+    await page.getByPlaceholder("パスワード (8 文字以上)").fill(PASSWORD);
+    await page.getByRole("button", { name: "アカウント作成" }).click();
+    await expect(page.getByText("確認メールを送信しました")).toBeVisible();
+
+    // 未確認のままログインを試みる → 未確認警告 + 再送ボタン
+    await page.getByRole("button", { name: "ログイン", exact: true }).click();
+    await page.getByPlaceholder("メールアドレス").fill(email);
+    await page.getByPlaceholder("パスワード").fill(PASSWORD);
+    await page.getByRole("button", { name: "メールアドレスでログイン" }).click();
+    await expect(page.getByText("メールアドレスが未確認です")).toBeVisible();
+    await page.getByRole("button", { name: "確認メールを再送" }).click();
+    await expect(page.getByText("確認メールを再送しました")).toBeVisible();
+  });
 });
