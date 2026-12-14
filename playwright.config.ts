@@ -33,7 +33,10 @@ const mailpit = applyMailpitEnv();
 // 同一 ID を共有する。uniqueEmail() がこの ID をアドレスに埋め込み、global-teardown は
 // 自分の run が作ったユーザーだけを削除する (同時並行 run を巻き込まないため)。
 // ハイフンを含まない base36 にして teardown 側の LIKE 区切りを一意にする。
-process.env.E2E_RUN_ID ??= `run${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+// 乱数部は 4 桁に揃え、生成するアドレスの長さを run ごとにぶれさせない (Chromatic の差分対策)。
+process.env.E2E_RUN_ID ??= `run${Date.now().toString(36)}${Math.floor(Math.random() * 36 ** 4)
+  .toString(36)
+  .padStart(4, "0")}`;
 
 // ローカル (既定): dev server・リレー・Mailpit を webServer で起動して全テストを回す。
 // デプロイ先 (E2E_TARGET=deployed、pnpm e2e:deployed): DEPLOYED_BASE_URL (1Password から pull した

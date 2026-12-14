@@ -37,7 +37,7 @@ export function ChangeEmailForm({ currentEmail }: Props) {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-3">
       {error && <div className="alert alert-error text-sm">{error}</div>}
-      <p className="text-sm text-base-content/70">
+      <p data-testid="current-email-row" className="text-sm text-base-content/70">
         現在のメールアドレス: <strong data-testid="current-email">{currentEmail}</strong>
       </p>
       <input

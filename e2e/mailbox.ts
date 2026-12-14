@@ -2,18 +2,15 @@
 //   - ローカル / CI: Mailpit (compose.yaml) の REST API。
 //     Worker → scripts/mail-relay.mjs → Mailpit SMTP の順で届く。宛先は `...@e2e.test`
 //   - デプロイ先: testmail.app の JSON API。本番の Cloudflare Email Sending から届く。
-//     宛先は `{TESTMAIL_NAMESPACE}.e2e-...@inbox.testmail.app`
+//     宛先は `{TESTMAIL_NAMESPACE}.e2e-...@inbox.testmail.app` (ローカル部は 64 文字以内。e2e/test-email.ts)
 // spec 側は uniqueEmail / waitForEmail / findLink だけを使い、受信先を意識しない。
 import { mailpitEnv } from "../scripts/mailpit-env.mjs";
 import { isDeployed } from "./target";
+import { assertLocalPartLength, deployedTag, randomBase36 } from "./test-email";
 
 // テストユーザーのメールドメイン (ローカル)。global-teardown がこのドメインで D1 を掃除する。
 // `.test` は予約 TLD なので実在の宛先と衝突しない。
 export const TEST_EMAIL_DOMAIN = "e2e.test";
-
-// デプロイ先のテストユーザーの tag に付ける決まった接頭辞。後片付けに漏れたユーザーを
-// アドレスから見分けられるようにする (`{namespace}.e2e-...@inbox.testmail.app`)。
-const DEPLOYED_TAG_PREFIX = "e2e-";
 
 // この run 固有の ID (playwright.config.ts が全ワーカー共通で process.env に設定する)。
 // 生成アドレスに埋め込むことで、global-teardown が「自分の run が作ったユーザー」だけを
@@ -27,16 +24,18 @@ function requireEnv(name: string): string {
   return value;
 }
 
-// 使い捨てアドレスを生成する。
+// 使い捨てアドレスを生成する。どちらもローカル部が 64 文字を超えたら即座に失敗させる。
 //   ローカル    : `{prefix}-{runId}-{unique}@e2e.test`
-//   デプロイ先  : `{namespace}.e2e-{prefix}-{runId}-{unique}@inbox.testmail.app`
+//   デプロイ先  : `{namespace}.e2e-{prefix}-{runId から run を除いた部分}-{乱数 6 桁}@inbox.testmail.app`
+//                 (testmail の namespace が長いので、tag を短くしてある)
 export function uniqueEmail(prefix: string): string {
-  const unique = `${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`;
-  const local = `${prefix}-${runId}-${unique}`;
   if (isDeployed) {
-    return `${requireEnv("TESTMAIL_NAMESPACE")}.${DEPLOYED_TAG_PREFIX}${local}@inbox.testmail.app`;
+    const tag = deployedTag(prefix, runId, randomBase36());
+    return assertLocalPartLength(`${requireEnv("TESTMAIL_NAMESPACE")}.${tag}@inbox.testmail.app`);
   }
-  return `${local}@${TEST_EMAIL_DOMAIN}`;
+  // 乱数は 6 桁に揃え、アドレスの長さを run ごとにぶれさせない (画面に写るので Chromatic の差分対策)。
+  const unique = `${Date.now()}-${String(Math.floor(Math.random() * 1_000_000)).padStart(6, "0")}`;
+  return assertLocalPartLength(`${prefix}-${runId}-${unique}@${TEST_EMAIL_DOMAIN}`);
 }
 
 export type ReceivedEmail = { from: string; subject: string; text: string; html: string };

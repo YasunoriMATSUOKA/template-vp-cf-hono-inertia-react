@@ -292,7 +292,10 @@ UI・API `58000-58999`)。compose・リレー・Playwright・`e2e/mailbox.ts` �
   - `@deployed` タグを付けたテストだけを workers 1・retry なしで回す。今はサインアップ確認
     (`auth-signup-verify.spec.ts`) とパスワードリセット (`auth-password-reset.spec.ts`)
   - メールは `e2e/mailbox.ts` が [testmail.app](https://testmail.app) の JSON API で受ける。
-    宛先は `{TESTMAIL_NAMESPACE}.e2e-{prefix}-{runId}-...@inbox.testmail.app` (決まった接頭辞 `e2e-`)
+    宛先は `{TESTMAIL_NAMESPACE}.e2e-{prefix}-{runId}-{乱数}@inbox.testmail.app` (決まった接頭辞 `e2e-`)。
+    ローカル部 (@ より前) は RFC 5321 の上限 64 文字に収める (超えると Cloudflare Email Sending が
+    `E_VALIDATION_ERROR` で拒否する)。`uniqueEmail` が超過を assert するので、Mailpit のローカル e2e でも気付ける。
+    tag は最長 34 文字なので、**`TESTMAIL_NAMESPACE` は 29 文字以内**にする
   - Chromatic のスナップショットは撮らない (`disableAutoSnapshot`)
 - 本番でも回すテストを増やすときは `test("...", { tag: "@deployed" }, ...)` を付け、ユーザーを
   作る / パスワードを変える箇所で `recordTestUser(email, "<名前>")` を呼ぶ (`signUpAndVerify` は呼び済み)。
