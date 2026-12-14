@@ -311,8 +311,12 @@ UI・API `58000-58999`)。compose・リレー・Playwright・`e2e/mailbox.ts` �
 
 **初期 setup (人手、1 回だけ)**:
 
-1. testmail.app の namespace と API キーを、1Password の `template-vp-cf-hono-inertia-react-local`
-   vault の `.env` 項目に `TESTMAIL_API_KEY` / `TESTMAIL_NAMESPACE` として登録する
+1. testmail.app の namespace と API キーを、1Password の `.env` 項目に
+   `TESTMAIL_API_KEY` / `TESTMAIL_NAMESPACE` として登録する。**local と prod の両方の vault** に要る
+   (値は同じでよい):
+   - `template-vp-cf-hono-inertia-react-local`: CI の workflow と local の `pnpm secrets:pull` が読む
+   - `template-vp-cf-hono-inertia-react-prod`: `.env.1password.tpl` は環境共通なので、
+     `pnpm secrets:pull:prod` もこの 2 項目を読む。無いと `op inject` が失敗する
 2. GitHub repo の **Settings → Secrets and variables → Actions → Variables** に登録する:
    - `DEPLOYED_BASE_URL`: デプロイ先の URL (例 `https://<your-app>`)。未設定なら workflow は skip される
    - `DEPLOYED_EXPECTED_FROM_DOMAIN` (任意): 確認メールの From のドメイン (例 `mail.example.com`)
