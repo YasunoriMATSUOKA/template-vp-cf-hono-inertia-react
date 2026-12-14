@@ -8,6 +8,12 @@
 #   差分を確認してから commit する。手順は README の「ビジュアル回帰 baseline の撮り直し」節。
 # - secret は使わない。
 #
+# 起動方法: `gh workflow run vis-baselines.yml --ref <branch>` (撮り直すブランチを --ref で選ぶ)。
+# 以前は入力 `ref` で任意の ref を checkout していたが、default branch の文脈で任意 ref の
+# コードを実行すると default branch の Actions cache を汚染できる (CodeQL: Cache Poisoning via
+# execution of untrusted code)。--ref で起動すれば run も cache の scope もそのブランチになる。
+# 同じ理由で setup-node の cache も使わない。
+#
 # ci.yml に足さず別ファイルにした理由: ci.yml は PR / push で走る合意済みの gate (audit → matrix) で、
 # 手動起動の撮り直しジョブを混ぜると trigger 条件や job 依存の分岐が増え、gate の挙動を読み違える
 # 余地が生まれるため。別ファイルなら ci.yml を一切変えずに済む。
@@ -15,11 +21,6 @@ name: Update visual baselines
 
 on:
   workflow_dispatch:
-    inputs:
-      ref:
-        description: "baseline を撮り直すブランチ / ref"
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -31,7 +32,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
 
       - name: Setup pnpm (packageManager 準拠)
@@ -41,7 +41,6 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
-          cache: pnpm
 
       - name: pnpm install
         run: pnpm install --frozen-lockfile
