@@ -222,6 +222,9 @@ branch protection が merge をブロックするため **Cloudflare には到�
   認証メールは Mailpit (`compose.yaml`、docker 必須) で受信し `e2e/mailbox.ts` が REST API で読む。
   Mailpit は Playwright の webServer が `docker compose up mailpit` で起動する (CI も同じ。秘密情報は不要)。
   compose のプロジェクト名とポートは `scripts/mailpit-env.mjs` が worktree のパスから決める (別 worktree と共有しない。env で上書き可)
+- **Playwright (デプロイ先)** (`pnpm e2e:deployed`) — `playwright.deployed.config.ts` + `e2e-deployed/`。
+  本番にサインアップ → testmail.app で確認メール → 最後にユーザーを削除するスモーク 1 本。
+  `.github/workflows/e2e-deployed.yml` (手動 + 週 1) で回す。本番を触るので AI は実行しない (人が workflow を手動実行する)
 - **Storybook + test-runner** (`pnpm test-storybook`) — visual + interaction、
   `storybook-addon-vis` で `__vis__/linux/__baselines__/` に screenshot diff。
   **撮影サイズは FHD 1920x1080 で固定** (`.storybook/preview.ts` の viewport global)。

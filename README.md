@@ -281,6 +281,41 @@ UI・API `58000-58999`)。compose・リレー・Playwright・`e2e/mailbox.ts` �
 > `MAIL_RELAY_URL` が立っているので `requireEmailVerification` が有効。サインアップ後はメール
 > 確認が必須で、確認済みアカウントでのみメール変更が「旧 → 新」の 2 段階フローになる。
 
+### デプロイ先 E2E (testmail.app)
+
+本番 (デプロイ先) に対するスモークテスト。ローカル / CI の e2e (Mailpit) では確かめられない
+「本番の Cloudflare Email Sending (`send_email` binding) から実際にメールが届くか」を見る。
+
+- 中身: `e2e-deployed/signup-smoke.spec.ts` の 1 本だけ。サインアップ → 確認メールを
+  [testmail.app](https://testmail.app) の JSON API で受ける → 確認リンク → `/todos` に入れる。
+  設定は `playwright.deployed.config.ts` (webServer なし、retry なし、workers 1)
+- 宛先: `{TESTMAIL_NAMESPACE}.smoke-<run id>@inbox.testmail.app`。`smoke-` は決まった接頭辞
+- 後片付け: テストの最後 (`afterAll`、失敗時も) に、Better Auth の
+  `POST /api/auth/delete-user` (パスワード付き) でテストユーザーを消す。確認前に失敗した
+  ユーザーは、確認メールを再送して踏んでから消す。消せなかった場合はテストを失敗にして
+  ログにアドレスを出すので、`smoke-` で始まるそのユーザーを手で消す
+- 頻度: `.github/workflows/e2e-deployed.yml` が **手動実行 (workflow_dispatch) と
+  毎週月曜 09:00 JST**。1 run で 1 通 (後片付けで再送すると 2 通)
+- 秘密情報: `TESTMAIL_API_KEY` / `TESTMAIL_NAMESPACE` は 1Password の local vault の
+  `.env` 項目。CI では既存の `OP_SERVICE_ACCOUNT_TOKEN` で `pnpm secrets:pull:ci:testmail`
+  を実行し、`.env` にこの 2 行だけを書く (`--only-keys`。Cloudflare の資格情報は渡さない)
+
+**初期 setup (人手、1 回だけ)**:
+
+1. testmail.app で namespace と API キーを確認し、1Password の
+   `template-vp-cf-hono-inertia-react-local` vault の `.env` 項目に
+   `TESTMAIL_API_KEY` / `TESTMAIL_NAMESPACE` を登録する
+2. GitHub repo の **Settings → Secrets and variables → Actions → Variables** に登録する:
+   - `DEPLOYED_BASE_URL`: デプロイ先の URL (例 `https://<your-app>`、末尾 `/` なし)。
+     未設定なら workflow は skip される
+   - `DEPLOYED_EXPECTED_FROM_DOMAIN` (任意): 確認メールの From のドメイン
+     (例 `mail.example.com`)。設定すると From がこのドメインのアドレスか照合する
+3. **Actions → E2E (deployed) → Run workflow** で手動実行して緑になることを確かめる
+
+**ローカルから回す**: `.env` に TESTMAIL_* を pull 済みなら
+`DEPLOYED_BASE_URL=https://<your-app> pnpm e2e:deployed`。本番にユーザーを作って消すので、
+むやみに回さない。
+
 ## Runtime hardening (Hono Worker 側の defense in depth)
 
 実装済 (`src/server/`):

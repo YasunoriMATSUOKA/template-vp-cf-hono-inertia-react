@@ -1,6 +1,11 @@
 {
   "$schema": "./node_modules/knip/schema.json",
-  "entry": ["src/client/main.tsx", "scripts/*.mjs"],
+  "entry": [
+    "src/client/main.tsx",
+    "scripts/*.mjs",
+    "playwright.deployed.config.ts",
+    "e2e-deployed/*.spec.ts"
+  ],
   "ignoreUnresolved": ["~/client/pages.gen"],
   "ignoreBinaries": ["op"],
   "ignoreDependencies": ["@swc/core"]

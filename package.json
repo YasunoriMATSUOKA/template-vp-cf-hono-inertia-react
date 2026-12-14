@@ -25,6 +25,7 @@
     "test-storybook": "vp test run --project storybook",
     "e2e": "playwright test",
     "e2e:ui": "playwright test --ui",
+    "e2e:deployed": "playwright test -c playwright.deployed.config.ts",
     "chromatic": "chromatic",
     "chromatic:storybook": "chromatic --storybook-build-dir storybook-static",
     "chromatic:playwright": "chromatic --playwright",
@@ -32,7 +33,8 @@
     "secrets:pull": "node scripts/secrets-pull.mjs",
     "secrets:pull:local": "node scripts/secrets-pull.mjs local",
     "secrets:pull:prod": "node scripts/secrets-pull.mjs prod",
-    "secrets:pull:ci": "node scripts/secrets-pull.mjs local .dev.vars"
+    "secrets:pull:ci": "node scripts/secrets-pull.mjs local .dev.vars",
+    "secrets:pull:ci:testmail": "node scripts/secrets-pull.mjs local .env --only-keys=TESTMAIL_API_KEY,TESTMAIL_NAMESPACE"
   },
   "dependencies": {
     "@hono/inertia": "0.8.1",

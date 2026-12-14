@@ -30,6 +30,8 @@ src/client/pages.gen.ts
 # === Test artifacts ===
 test-results/
 playwright-report/
+test-results-deployed/
+playwright-report-deployed/
 playwright/.cache/
 blob-report/
 chromatic-archives/

@@ -1,0 +1,69 @@
+name: E2E (deployed)
+
+# デプロイ先 (本番) に対するスモークテスト。サインアップ → 本番の Cloudflare Email Sending から
+# 届く確認メールを testmail.app で受ける → 確認 → /todos、を確かめ、作ったユーザーを消す。
+# testmail の枠と本番の送信数を使うので、PR ごとには回さず、手動実行と週 1 回の定期実行にする。
+#
+# 必要な設定 (README の「デプロイ先 E2E」節):
+#   - repo variable DEPLOYED_BASE_URL               : デプロイ先の URL。未設定なら job ごと skip
+#   - repo variable DEPLOYED_EXPECTED_FROM_DOMAIN    : 任意。確認メールの From のドメインを照合する
+#   - secret OP_SERVICE_ACCOUNT_TOKEN                : 既存 (ci.yml と共用)。1Password の local vault の
+#                                                      .env 項目から TESTMAIL_API_KEY / TESTMAIL_NAMESPACE を読む
+on:
+  workflow_dispatch:
+  schedule:
+    # 毎週月曜 00:00 UTC (09:00 JST)
+    - cron: "0 0 * * 1"
+
+permissions:
+  contents: read
+
+# 同時に複数走らせない (同じ testmail namespace と本番を使うため)。
+concurrency:
+  group: e2e-deployed
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: deployed smoke
+    if: vars.DEPLOYED_BASE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm (packageManager 準拠)
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - name: pnpm install
+        run: pnpm install --frozen-lockfile
+
+      # ci.yml の e2e と同じ 1Password 注入パターン。OP_SERVICE_ACCOUNT_TOKEN はこの step 限定。
+      # `.env` には TESTMAIL_API_KEY / TESTMAIL_NAMESPACE の 2 行だけを書く (--only-keys)。
+      - name: Install 1Password CLI
+        uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50 # v4.1.0
+
+      - name: Inject testmail credentials from 1Password
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+        run: pnpm secrets:pull:ci:testmail
+
+      - name: Install Playwright chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run deployed smoke
+        env:
+          DEPLOYED_BASE_URL: ${{ vars.DEPLOYED_BASE_URL }}
+          DEPLOYED_EXPECTED_FROM_DOMAIN: ${{ vars.DEPLOYED_EXPECTED_FROM_DOMAIN }}
+        run: pnpm e2e:deployed
+
+      # 1Password から inject した secrets を必ず削除 (失敗時も走らせる)。
+      - name: Remove injected secrets files
+        if: always()
+        run: rm -f .env
