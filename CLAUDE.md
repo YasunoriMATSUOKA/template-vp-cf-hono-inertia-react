@@ -106,7 +106,8 @@ TypeScript 6 系。テストは Vitest (unit) / Playwright (E2E) / Storybook + t
   方式に切り替えたため override 不要となり error に復帰
 - **`overrides`** (理由の詳細は `pnpm-workspace.yaml` のコメント):
   - `esbuild: '>=0.28.1'` — dev server リクエスト偽装ほかの patch
-  - `ws: '>=8.20.1'` — GHSA-58qx-3vcg-4xpx (uninitialized memory disclosure) patch
+  - `ws: '>=8.23.0'` — GHSA-58qx-3vcg-4xpx (uninitialized memory disclosure) と
+    GHSA-37g9-w4hg-h9qr (unbounded pong による memory exhaustion DoS) の patch
   - `undici: '>=7.30.1 <8'` — miniflare 経由。TLS 検証バイパス / WebSocket DoS 等の patch。
     miniflare が undici 8.x 未検証のため上限を付けて 7.x 系に閉じる
   - `sharp: '>=0.35.5'` — miniflare 経由。libvips / libheif / librsvg 由来の脆弱性 patch
@@ -115,6 +116,7 @@ TypeScript 6 系。テストは Vitest (unit) / Playwright (E2E) / Storybook + t
     8.5.18+ が `nanoid ^3.3.17` を要求するので nanoid の DoS advisory も同時に解消する
   - `source-map-js: '>=1.2.2'` — vite > postcss 経由。event-loop DoS の patch
   - `glob: '>=14.0.2 <15'` — docgen plugin / rimraf が glob ^13 を要求する経路の patch (minimatch も同時に解消)
+  - `minimatch: '>=11.0.10 <12'` — glob 14 経由。GHSA-3924-r96c-gp9w (cache-key 重み付けのすり抜け, low) の patch
   - `tinypool: '>=2.1.2 <3'` — vite-plus > oxfmt 経由。Prototype Pollution → RCE の patch
   - `"@chromatic-com/playwright>storybook": '>=10.6.2 <11'` — chromatic-playwright が固定する旧 storybook の patch。
     storybook 依存を外した `@chromatic-com/playwright` 1.1.0 以降に上げたら外す
