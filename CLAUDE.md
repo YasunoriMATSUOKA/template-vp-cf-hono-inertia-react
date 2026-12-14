@@ -289,7 +289,9 @@ override 無しで install が通ることを確認する。
 
 ## Claude Code hooks (`.claude/settings.json`)
 
-- **PostToolUse** (`.claude/hooks/vp-check.sh`) — Edit / Write 後に `vp check`
+- **PostToolUse** (`.claude/hooks/vp-check.sh`) — Edit / Write 後に `vp check`。Stop hook と同じく
+  リポのルートの `node_modules/.bin/vp` を直接呼び (PATH に依存しない)、それが無い (install 前の)
+  worktree では何もしない
 - **Stop** (`.claude/hooks/stop-verify.sh`) — turn 終了ごとに `vp check` と `vp test run --project unit`
   を走らせ、失敗したら block して修正を促す (`asyncRewake`)。`node_modules/.bin/vp` が無い
   (install 前の) worktree では何もしない
