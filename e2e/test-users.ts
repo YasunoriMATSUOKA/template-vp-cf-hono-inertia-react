@@ -7,7 +7,6 @@ import { request } from "@playwright/test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { findLink, waitForEmail } from "./mailbox";
 import { BASE_URL, isDeployed } from "./target";
 import { TEST_PASSWORDS, type TestPasswordName } from "./test-passwords";
 
@@ -22,31 +21,36 @@ export function recordTestUser(email: string, variant: TestPasswordName): void {
   fs.appendFileSync(recordFile(), `${JSON.stringify({ email, variant })}\n`);
 }
 
-type CleanupResult = "deleted" | "not-found" | "failed";
+type CleanupResult = "deleted" | "not-found" | "unverified" | "failed";
+
+// 消せなかったユーザー。unverified は確認メールが届かなかったユーザーで、API では消せない
+// (手で本番 D1 から消す)。failed はそれ以外の理由で消せなかったユーザー。
+export type CleanupLeftovers = { unverified: string[]; failed: string[] };
 
 // 記録したユーザーを全員消す (global-teardown から呼ぶ)。消せなかったアドレスを返す。
-export async function deleteRecordedTestUsers(): Promise<string[]> {
+export async function deleteRecordedTestUsers(): Promise<CleanupLeftovers> {
+  const leftovers: CleanupLeftovers = { unverified: [], failed: [] };
   const file = recordFile();
-  if (!fs.existsSync(file)) return [];
+  if (!fs.existsSync(file)) return leftovers;
   // email → 記録した名前 (新しいものが先頭)
   const variantsByEmail = new Map<string, TestPasswordName[]>();
   for (const line of fs.readFileSync(file, "utf8").split("\n").filter(Boolean)) {
     const { email, variant } = JSON.parse(line) as { email: string; variant: TestPasswordName };
     variantsByEmail.set(email, [variant, ...(variantsByEmail.get(email) ?? [])]);
   }
-  const failed: string[] = [];
   for (const [email, variants] of variantsByEmail) {
     const result = await deleteTestUser(email, [...new Set(variants)]);
     console.log(`[e2e cleanup] ${email}: ${result}`);
-    if (result === "failed") failed.push(email);
+    if (result === "unverified" || result === "failed") leftovers[result].push(email);
   }
   fs.rmSync(file, { force: true });
-  return failed;
+  return leftovers;
 }
 
 // どの段階で止まったユーザーでも消せるようにする:
 //   - 確認済み: sign-in → delete-user
-//   - 未確認 (確認メールを踏む前に失敗): 確認メールを再送 → 踏む (自動ログイン) → delete-user
+//   - 未確認 (sign-in が 403): 確認メールが届かずに止まったユーザー。メールが届かない状態で
+//     再送を待っても無駄なので、待たずに "unverified" として返す (手で消す)
 //   - サインアップ自体が失敗: どのパスワードでも sign-in が 401 なので何もしない
 async function deleteTestUser(email: string, variants: TestPasswordName[]): Promise<CleanupResult> {
   // Better Auth の origin チェックのため Origin ヘッダを付ける。
@@ -62,13 +66,8 @@ async function deleteTestUser(email: string, variants: TestPasswordName[]): Prom
         failOnStatusCode: false,
       });
       if (signIn.status() === 401) continue;
-      if (signIn.status() === 403) {
-        // 未確認。確認メールを送り直して踏み、自動ログインの cookie を得る。
-        const sentAt = new Date();
-        await ctx.post("/api/auth/send-verification-email", { data: { email, callbackURL: "/" } });
-        const mail = await waitForEmail(email, sentAt);
-        await ctx.get(findLink(mail, "/api/auth/verify-email"));
-      } else if (!signIn.ok()) {
+      if (signIn.status() === 403) return "unverified";
+      if (!signIn.ok()) {
         throw new Error(`sign-in: ${signIn.status()} ${await signIn.text()}`);
       }
       const del = await ctx.post("/api/auth/delete-user", {

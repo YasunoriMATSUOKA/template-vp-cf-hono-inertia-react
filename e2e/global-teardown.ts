@@ -33,12 +33,20 @@ const SAFE = /^[A-Za-z0-9-]+$/;
 //   - ドメイン一致 (TEST_EMAIL_DOMAIN) → 手で作ったユーザー (別ドメイン) を巻き込まない
 export default async function globalTeardown(): Promise<void> {
   // デプロイ先: 本番 D1 には触らず、テストが記録したユーザーをアプリの API で削除する。
-  // 消せなかったユーザーがいれば run を失敗にする (アドレスはログに出るので手で消す)。
+  // 消せなかったユーザーがいれば run を失敗にし、手で消すためのアドレスをまとめて出す。
   if (isDeployed) {
-    const failed = await deleteRecordedTestUsers();
-    if (failed.length > 0) {
-      throw new Error(`テストユーザーを削除できませんでした: ${failed.join(", ")}`);
+    const { unverified, failed } = await deleteRecordedTestUsers();
+    const lines: string[] = [];
+    if (unverified.length > 0) {
+      lines.push(
+        `確認メールが届かず未確認のまま残ったテストユーザー (API では消せないので本番 D1 から手で消す。session / account は cascade で消える):`,
+        ...unverified.map((email) => `  DELETE FROM "user" WHERE email = '${email}';`),
+      );
     }
+    if (failed.length > 0) {
+      lines.push(`削除に失敗したテストユーザー (上のログの理由を確認): ${failed.join(", ")}`);
+    }
+    if (lines.length > 0) throw new Error(lines.join("\n"));
     return;
   }
 
