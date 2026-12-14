@@ -11,7 +11,16 @@ case "$file" in
   *) exit 0 ;;
 esac
 
-output=$(vp check 2>&1)
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$SCRIPT_DIR/../.." && pwd)
+cd "$ROOT" || exit 0
+
+# PATH 上の vp には頼らない (worktree では見つからず exit 127 になる)。
+# install 前の worktree では検証できないので何もしない (Stop hook と同じ考え方)
+VP=./node_modules/.bin/vp
+[ -x "$VP" ] || exit 0
+
+output=$("$VP" check 2>&1)
 status=$?
 
 if [ "$status" -eq 0 ]; then
