@@ -1,8 +1,9 @@
 import { test, expect } from "@chromatic-com/playwright";
 import { findLink, uniqueEmail, waitForEmail } from "./mailbox";
 import { recordTestUser } from "./test-users";
+import { TEST_PASSWORDS } from "./test-passwords";
 
-const PASSWORD = "e2e-signup-pw-1234";
+const PASSWORD = TEST_PASSWORDS.signup;
 
 // @deployed: デプロイ先 E2E (pnpm e2e:deployed) でも回す。
 test(
@@ -10,7 +11,7 @@ test(
   { tag: "@deployed" },
   async ({ page }) => {
     const email = uniqueEmail("signup");
-    recordTestUser(email, PASSWORD);
+    recordTestUser(email, "signup");
 
     await page.goto("/login");
     await page.getByRole("button", { name: "新規登録", exact: true }).click();

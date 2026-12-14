@@ -1,15 +1,16 @@
 import { test, expect } from "@chromatic-com/playwright";
 import { signUpAndVerify } from "./auth-helpers";
 import { uniqueEmail } from "./mailbox";
+import { TEST_PASSWORDS } from "./test-passwords";
 
-const OLD_PASSWORD = "e2e-cp-old-1234";
-const NEW_PASSWORD = "e2e-cp-new-5678";
+const OLD_PASSWORD = TEST_PASSWORDS.changePasswordOld;
+const NEW_PASSWORD = TEST_PASSWORDS.changePasswordNew;
 
 test("パスワード変更: ログイン中に変更 → 旧パスワードでは入れず新パスワードでログイン", async ({
   page,
 }) => {
   const email = uniqueEmail("changepw");
-  await signUpAndVerify(email, OLD_PASSWORD);
+  await signUpAndVerify(email, "changePasswordOld");
 
   // 旧パスワードでログイン
   await page.goto("/login");

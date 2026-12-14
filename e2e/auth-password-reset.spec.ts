@@ -2,9 +2,9 @@ import { test, expect } from "@chromatic-com/playwright";
 import { signUpAndVerify } from "./auth-helpers";
 import { findLink, uniqueEmail, waitForEmail } from "./mailbox";
 import { recordTestUser } from "./test-users";
+import { TEST_PASSWORDS } from "./test-passwords";
 
-const OLD_PASSWORD = "e2e-old-pw-1234";
-const NEW_PASSWORD = "e2e-new-pw-5678";
+const NEW_PASSWORD = TEST_PASSWORDS.resetNew;
 
 // @deployed: デプロイ先 E2E (pnpm e2e:deployed) でも回す。
 test(
@@ -12,7 +12,7 @@ test(
   { tag: "@deployed" },
   async ({ page }) => {
     const email = uniqueEmail("reset");
-    await signUpAndVerify(email, OLD_PASSWORD);
+    await signUpAndVerify(email, "resetOld");
 
     // ログイン画面からリセットを要求
     await page.goto("/login");
@@ -29,7 +29,7 @@ test(
     await page.goto(resetLink);
 
     // 途中で失敗しても後片付けで消せるよう、変更前に新しいパスワードも記録する。
-    recordTestUser(email, NEW_PASSWORD);
+    recordTestUser(email, "resetNew");
     await page.getByPlaceholder("新しいパスワード (8 文字以上)").fill(NEW_PASSWORD);
     await page.getByRole("button", { name: "パスワードを再設定" }).click();
     await expect(page.getByText("パスワードを再設定しました")).toBeVisible();
