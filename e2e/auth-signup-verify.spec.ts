@@ -1,5 +1,5 @@
 import { test, expect } from "@chromatic-com/playwright";
-import { findLink, uniqueEmail, waitForEmail } from "./mailosaur";
+import { findLink, uniqueEmail, waitForEmail } from "./mailbox";
 
 const PASSWORD = "e2e-signup-pw-1234";
 
@@ -16,7 +16,7 @@ test("サインアップ → 確認メール → 確認完了 → /todos に入�
   // 確認必須なのでこの時点ではセッションは無く、確認メール案内が出る
   await expect(page.getByText("確認メールを送信しました")).toBeVisible();
 
-  // Mailosaur から確認リンクを取得して踏む (autoSignInAfterVerification でログイン状態に)
+  // Mailpit から確認リンクを取得して踏む (autoSignInAfterVerification でログイン状態に)
   const message = await waitForEmail(email);
   const verifyLink = findLink(message, "/api/auth/verify-email");
   await page.goto(verifyLink);

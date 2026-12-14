@@ -1,6 +1,6 @@
 import { test, expect } from "@chromatic-com/playwright";
 import { signUpAndVerify } from "./auth-helpers";
-import { uniqueEmail } from "./mailosaur";
+import { uniqueEmail } from "./mailbox";
 
 const OLD_PASSWORD = "e2e-cp-old-1234";
 const NEW_PASSWORD = "e2e-cp-new-5678";

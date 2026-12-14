@@ -32,7 +32,7 @@
     "secrets:pull": "node scripts/secrets-pull.mjs",
     "secrets:pull:local": "node scripts/secrets-pull.mjs local",
     "secrets:pull:prod": "node scripts/secrets-pull.mjs prod",
-    "secrets:pull:ci": "node scripts/secrets-pull.mjs local .dev.vars .env"
+    "secrets:pull:ci": "node scripts/secrets-pull.mjs local .dev.vars"
   },
   "dependencies": {
     "@hono/inertia": "0.8.1",
@@ -64,7 +64,6 @@
     "dependency-cruiser": "18.9.0",
     "drizzle-kit": "0.31.11",
     "knip": "6.52.0",
-    "mailosaur": "11.1.1",
     "nodemailer": "10.1.4",
     "storybook": "10.6.7",
     "storybook-addon-vis": "4.8.0",

@@ -1,6 +1,6 @@
 import { test, expect } from "@chromatic-com/playwright";
 import { signUpAndVerify } from "./auth-helpers";
-import { findLink, uniqueEmail, waitForEmail } from "./mailosaur";
+import { findLink, uniqueEmail, waitForEmail } from "./mailbox";
 
 const OLD_PASSWORD = "e2e-old-pw-1234";
 const NEW_PASSWORD = "e2e-new-pw-5678";
@@ -18,7 +18,7 @@ test("パスワードリセット: リセットメール → 新パスワード�
   await page.getByRole("button", { name: "再設定メールを送信" }).click();
   await expect(page.getByText("パスワード再設定用のメールを送信")).toBeVisible();
 
-  // Mailosaur からリセットリンクを取得して踏む (→ /reset-password?token=...)
+  // Mailpit からリセットリンクを取得して踏む (→ /reset-password?token=...)
   const message = await waitForEmail(email);
   const resetLink = findLink(message, "/api/auth/reset-password");
   await page.goto(resetLink);
