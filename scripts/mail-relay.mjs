@@ -4,16 +4,17 @@
 // Mailpit は宛先によらず全メールを捕捉するので、送信ドメインも資格情報も要らない。
 //
 // Playwright の webServer / scripts/dev.mjs から起動される。
-// 任意の env: MAIL_RELAY_PORT (既定 3001) / MAILPIT_SMTP_PORT (既定 51025)
+// 任意の env: MAIL_RELAY_PORT (既定 3001) / MAILPIT_SMTP_PORT (既定は scripts/mailpit-env.mjs)
 import { createServer } from "node:http";
 import nodemailer from "nodemailer";
+import { mailpitEnv } from "./mailpit-env.mjs";
 
 const port = Number(process.env.MAIL_RELAY_PORT || 3001);
 
 // Mailpit は loopback に認証・TLS なしで公開している (compose.yaml)。
 const transport = nodemailer.createTransport({
   host: "127.0.0.1",
-  port: Number(process.env.MAILPIT_SMTP_PORT || 51025),
+  port: Number(mailpitEnv().MAILPIT_SMTP_PORT),
   secure: false,
   ignoreTLS: true,
 });

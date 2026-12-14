@@ -2,14 +2,17 @@
 # Worker → scripts/mail-relay.mjs → Mailpit SMTP に届いたメールを、Playwright が Mailpit の
 # REST API で読む (e2e/mailbox.ts)。秘密情報は不要。
 # 起動は Playwright の webServer / scripts/dev.mjs が `docker compose up mailpit` で行う。
-# ホスト側ポートは他プロジェクトと衝突しないよう env で変えられる (既定 51025 / 58025)。
+# プロジェクト名 (COMPOSE_PROJECT_NAME) とホスト側ポートは worktree ごとに
+# scripts/mailpit-env.mjs が決めて env で渡す (同じリポの別 worktree と共有しないため)。
+# 手で compose を操作するときは `node scripts/mailpit-env.mjs` の値を env に入れて実行する
+# (未設定だと下の `:?` で止まり、別のプロジェクトを誤って操作することを防ぐ)。
 # image は supply chain policy に合わせ、公開から 7 日以上経った版を digest で固定する。
 services:
   mailpit:
     image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     ports:
-      - "127.0.0.1:${MAILPIT_SMTP_PORT:-51025}:1025"
-      - "127.0.0.1:${MAILPIT_HTTP_PORT:-58025}:8025"
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:?scripts/mailpit-env.mjs の値を env に入れて実行}:1025"
+      - "127.0.0.1:${MAILPIT_HTTP_PORT:?scripts/mailpit-env.mjs の値を env に入れて実行}:8025"
     environment:
       # 認証なし SMTP を受ける (ローカル専用、loopback のみに公開)
       MP_SMTP_AUTH_ACCEPT_ANY: "true"

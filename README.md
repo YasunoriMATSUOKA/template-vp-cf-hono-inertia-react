@@ -243,9 +243,26 @@ DB マイグレーションは不要 (`user.emailVerified` / `verification` / `a
   `e2e/mailbox.ts` が Mailpit の REST API でメールを読んで確認/リセット/変更リンクを踏む。
   CI (GitHub-hosted runner) も docker で同じように動く。
 
-前提は **docker (compose v2)** のみ。Mailpit のホスト側ポートは既定で SMTP `51025` / UI・API
-`58025`。他プロジェクトと衝突する場合は `MAILPIT_SMTP_PORT` / `MAILPIT_HTTP_PORT` を env か
-`.env` で上書きする (compose・リレー・Playwright が同じ値を読む)。
+前提は **docker (compose v2)** のみ。Mailpit の compose プロジェクト名とホスト側ポートは
+`scripts/mailpit-env.mjs` がリポのルートの絶対パスから決める (SMTP `51000-51999` /
+UI・API `58000-58999`)。compose・リレー・Playwright・`e2e/mailbox.ts` は全てこの値を使う。
+`node scripts/mailpit-env.mjs` で今の worktree の値を表示できる。
+
+#### 複数の worktree で並行して動かす
+
+同じリポの worktree はディレクトリ名が同じでも、パスが違うので compose プロジェクト名
+(`mailpit-<ディレクトリ名>-<hash>`) とポートが別になる。そのため Mailpit のコンテナを
+共有せず、`pnpm e2e` の終了時に止まるのもその worktree のコンテナだけになる。
+
+- ハッシュ由来のポートが他のプロセスと衝突したら、`.env` (または env) で
+  `MAILPIT_SMTP_PORT` / `MAILPIT_HTTP_PORT` / `COMPOSE_PROJECT_NAME` を指定する
+- 手で compose を操作するときは env を揃える。例:
+  `env $(node scripts/mailpit-env.mjs) docker compose down`
+  (未設定だと compose.yaml の `:?` で止まり、別の worktree のコンテナを誤って操作しない)
+- **制約:** Worker (vite `5173`) とメールリレー (`3001`) のポートは worktree 間で共通のまま。
+  `.dev.vars` の `APP_URL` / `MAIL_RELAY_URL` に固定されており、ローカルでは
+  `reuseExistingServer` が既に動いているサーバを使い回す。別の worktree で `pnpm dev` /
+  `pnpm e2e` が動いている間は、その worktree の `pnpm e2e` を同時に走らせない
 
 対象フロー: `e2e/auth-signup-verify.spec.ts` / `auth-password-reset.spec.ts` /
 `auth-change-email.spec.ts` / `auth-change-password.spec.ts`、および `global-setup.ts`
@@ -255,7 +272,8 @@ DB マイグレーションは不要 (`user.emailVerified` / `verification` / `a
 ### ローカルで実メールを手で確認する
 
 `pnpm dev` を起動した状態でブラウザからサインアップ等を行うと、認証メールが Mailpit に
-届く。<http://localhost:58025> の Mailpit UI で本文・リンクを確認できる。メール内リンクは
+届く。起動時に `[dev] Mailpit: http://localhost:<port>` と表示される Mailpit UI で
+本文・リンクを確認できる。メール内リンクは
 `APP_URL` (= `http://localhost:5173/...`) なのでローカルのブラウザで開けば確認フローが完了する。
 終了は **Ctrl+C** で、Mailpit・リレー・Worker・workerd まで含めてまとめて停止する
 (`scripts/dev.mjs` がプロセスグループごと止める)。

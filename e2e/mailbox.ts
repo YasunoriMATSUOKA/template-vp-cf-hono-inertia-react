@@ -1,7 +1,9 @@
 // E2E のメール受信。ローカル / CI では Mailpit (compose.yaml) の REST API を読む。
 // Worker → scripts/mail-relay.mjs → Mailpit SMTP の順で届いたメールを取得する。
+import { mailpitEnv } from "../scripts/mailpit-env.mjs";
 
-const mailpitUrl = `http://127.0.0.1:${process.env.MAILPIT_HTTP_PORT || 58025}`;
+// この worktree の Mailpit (playwright.config.ts が env に入れた値。未設定ならハッシュから導く)。
+const mailpitUrl = `http://127.0.0.1:${mailpitEnv().MAILPIT_HTTP_PORT}`;
 
 // テストユーザーのメールドメイン。global-teardown がこのドメインで D1 を掃除する。
 // `.test` は予約 TLD なので実在の宛先と衝突しない。

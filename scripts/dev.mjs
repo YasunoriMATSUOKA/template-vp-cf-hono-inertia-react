@@ -1,6 +1,6 @@
 // ローカル開発サーバ。常に「実メール送信 (Mailpit で受信)」モードで動かす方針:
 //   - Mailpit (compose.yaml)・メールリレー (scripts/mail-relay.mjs)・vp dev を同時起動
-//   - 届いたメールは http://localhost:58025 (MAILPIT_HTTP_PORT) の Mailpit UI で見る
+//   - 届いたメールはこの worktree の Mailpit UI (起動時に URL を表示) で見る
 //   - .dev.vars の MAIL_RELAY_URL は常設なので Worker はリレー送信モードになる
 //     (= requireEmailVerification も有効。本番と同じ挙動でローカル確認できる)
 //
@@ -10,6 +10,7 @@
 // 注意: マイグレーション等は pnpm の `predev` フックが先に走る (この前段)。
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import { applyMailpitEnv } from "./mailpit-env.mjs";
 
 // .env を process.env に流し込む (MAILPIT_*_PORT 等の上書きをリレーと compose に渡すため)
 if (fs.existsSync(".env")) {
@@ -18,6 +19,13 @@ if (fs.existsSync(".env")) {
     if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2];
   }
 }
+
+// Mailpit の compose プロジェクト名とポートを worktree ごとに決める (.env の明示値が優先)。
+// 子プロセス (docker compose / リレー) は env を継承して同じ値を使う。
+const mailpit = applyMailpitEnv();
+console.log(
+  `[dev] Mailpit: http://localhost:${mailpit.MAILPIT_HTTP_PORT} (compose project: ${mailpit.COMPOSE_PROJECT_NAME})`,
+);
 
 // 子は detached にしない (= 同じプロセスグループに留める)。こうすると人間の Ctrl+C で
 // 端末がフォアグラウンドグループ全体 (この orchestrator + リレー + vp dev + workerd) に

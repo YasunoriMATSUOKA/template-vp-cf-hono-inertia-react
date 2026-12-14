@@ -2,6 +2,7 @@ import { defineConfig } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { applyMailpitEnv } from "./scripts/mailpit-env.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STORAGE_STATE = path.join(__dirname, "e2e/.auth/storage-state.json");
@@ -17,6 +18,12 @@ for (const file of [".env", ".dev.vars"]) {
     if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2];
   }
 }
+
+// Mailpit の compose プロジェクト名とポートを worktree ごとに決めて process.env に入れる
+// (env / .env の明示値が優先)。webServer の docker compose・mail-relay と、ワーカー側の
+// e2e/mailbox.ts はこの env を継承して同じ Mailpit を指す。別 worktree の e2e とは
+// コンテナもポートも別になる (scripts/mailpit-env.mjs)。
+const mailpit = applyMailpitEnv();
 
 // この run 固有の ID を一度だけ発行する。config はランナー親プロセスで先に評価されるので
 // ここで env にセットされ、その後 fork される各ワーカーは親 env を継承する。ワーカー側で
@@ -46,9 +53,10 @@ export default defineConfig({
   webServer: [
     {
       // Mailpit (compose.yaml)。フォアグラウンドで起動し、Playwright の終了時に止める。
+      // COMPOSE_PROJECT_NAME (env) でこの worktree のプロジェクトだけを起動・停止する。
       // 初回は image の pull が入るので timeout を長めに取る。
       command: "docker compose up mailpit",
-      url: `http://127.0.0.1:${process.env.MAILPIT_HTTP_PORT || 58025}/livez`,
+      url: `http://127.0.0.1:${mailpit.MAILPIT_HTTP_PORT}/livez`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
       // 既定の SIGKILL だと docker CLI だけが死んでコンテナが残るので、Ctrl+C 相当で止める。
