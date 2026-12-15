@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "postinstall": "pnpm cf-typegen",
+    "prepare": "vp config --no-agent",
     "predev": "pnpm cf-typegen && pnpm db:migrate:local",
     "dev": "node scripts/dev.mjs",
     "dev:vite": "pnpm cf-typegen && pnpm db:migrate:local && vp dev",

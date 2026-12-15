@@ -33,7 +33,8 @@ export default defineConfig({
         test: {
           name: "unit",
           // e2e/*.test.ts は Playwright を使わない純粋関数の unit test (e2e/test-email.test.ts)。
-          include: ["src/**/*.test.ts", "e2e/**/*.test.ts"],
+          // scripts/*.test.ts は開発支援スクリプトの unit test (scripts/commit-convention.test.ts)。
+          include: ["src/**/*.test.ts", "e2e/**/*.test.ts", "scripts/**/*.test.ts"],
           environment: "node",
         },
       },

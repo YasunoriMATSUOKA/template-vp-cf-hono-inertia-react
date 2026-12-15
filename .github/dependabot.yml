@@ -29,10 +29,12 @@ updates:
           - patch
           - minor
 
-    # PR title prefix
+    # PR title / commit の prefix。Conventional Commits の規約 (scripts/commit-convention.mjs)
+    # に合わせ、scope 付きの "build(deps): ..." / "build(deps-dev): ..." にする。
     commit-message:
-      prefix: deps
-      prefix-development: deps-dev
+      prefix: build
+      prefix-development: build
+      include: scope
 
   # GitHub Actions (.github/workflows/*.yml の `uses:`) を SHA pin で管理。
   # pinact で初期 hash-pin 済み。Dependabot は SHA を最新版に bump しつつ
@@ -53,5 +55,6 @@ updates:
           - patch
           - minor
 
+    # "ci: bump ..." (Conventional Commits の ci type)
     commit-message:
       prefix: ci

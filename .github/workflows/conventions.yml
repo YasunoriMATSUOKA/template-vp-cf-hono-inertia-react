@@ -1,0 +1,53 @@
+name: Conventions
+
+# ブランチ名と commit メッセージ (Conventional Commits) の規約を PR で検査する。
+# ローカルの git hook (.vite-hooks/commit-msg, pre-push) は --no-verify で回避できるので、
+# merge gate として同じ規約 (scripts/commit-convention.mjs) を CI でも走らせる。
+#   - PR タイトル: squash merge では main の commit メッセージになる
+#   - PR のブランチ名: dependabot/* は対象外 (スクリプト側で除外)
+#   - PR の commit: merge commit でマージした時に main に残る (merge commit 自体は対象外)
+# Dependabot の PR は dependabot.yml の commit-message prefix を build / ci に揃えてあるので
+# 除外せずに同じ検査を通す。
+on:
+  pull_request:
+    # edited: PR タイトルを直した時に再検査する
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  conventions:
+    name: branch name & commit messages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # base ブランチとの差分の commit を辿るため全履歴を取る
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      # PR 由来の文字列は env 経由で渡す (run に直接展開すると script injection になる)
+      - name: PR title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: node scripts/commit-convention.mjs title "$PR_TITLE"
+
+      - name: Branch name
+        if: ${{ !cancelled() }}
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: node scripts/commit-convention.mjs branch "$HEAD_REF"
+
+      - name: Commit messages
+        if: ${{ !cancelled() }}
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/commit-convention.mjs commits "origin/$BASE_REF..$HEAD_SHA"

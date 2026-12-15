@@ -29,9 +29,18 @@ TypeScript 6 系。テストは Vitest (unit) / Playwright (E2E) / Storybook + t
 - `src/server/` — Hono Worker エントリ、API、認証、Inertia adapter
 - `e2e/` — Playwright E2E specs
 - `migrations/` — Drizzle 自動生成の D1 マイグレーション (`pnpm db:generate` 経由のみ追加)
-- `scripts/` — 開発支援スクリプト (young-deps スキャナ等)
+- `scripts/` — 開発支援スクリプト (young-deps スキャナ、ブランチ名 / commit 規約の検査等)
+- `.vite-hooks/` — git hook (pre-commit: `vp staged` / commit-msg・pre-push: 規約検査)。`prepare` の `vp config` が有効化
 - `.storybook/` — Storybook 設定
 - `.github/` — Dependabot, GitHub Actions workflow
+
+## ブランチ名と commit メッセージ (必須)
+
+- commit メッセージと PR タイトルは **Conventional Commits** (`feat:` / `fix(auth):` / `feat(api)!:` 等。
+  type は `feat fix chore docs refactor test ci build perf style revert`)
+- ブランチ名は **`<type>/<名前>`** (小文字・数字・`. _ -` を `/` で区切る。例: `chore/q-261215-commit-conventions`)
+- git hook (`.vite-hooks/commit-msg` / `pre-push`) と CI (`.github/workflows/conventions.yml`) が
+  `scripts/commit-convention.mjs` で検査する。`--no-verify` で回避しない。詳細は `README.md` の同名節
 
 ## Common commands
 
@@ -189,6 +198,9 @@ e2e 実行直後 (`if: always()` で失敗時も走る) に `.dev.vars` / `.env`
 artifact upload 等で secret がリークしないようにする。GitHub-hosted runner は ephemeral
 だが、露出窓を最小化する defense in depth。
 
+別 workflow の `.github/workflows/conventions.yml` が PR のタイトル・ブランチ名・commit メッセージの
+規約 (上の「ブランチ名と commit メッセージ」) を検査する (`scripts/commit-convention.mjs`、install 不要)。
+
 設計の中核: **CI が緑 = audit が通っている = age 制約を一時 skip しても安全**。
 さらに **secret は audit gate 通過後の最小限の 1 step でしか露出しない**。
 
@@ -199,7 +211,7 @@ artifact upload 等で secret がリークしないようにする。GitHub-host
 
 2 ecosystem を並走させる。両方とも daily / 最大 5 PR / patch+minor を 1 PR に group:
 
-- **npm** — `package.json` / `pnpm-lock.yaml`。commit prefix は `deps` / `deps-dev` (dev dep)。
+- **npm** — `package.json` / `pnpm-lock.yaml`。commit prefix は `build(deps)` / `build(deps-dev)` (dev dep。Conventional Commits の規約に合わせる)。
   **cooldown 8 日** = `minimumReleaseAge` (7 日) + 1 日 buffer の意図的カップリング。これで
   routine version-update PR は常に「install gate (7 日) を超えた版」を対象に開かれ、**即 merge しても
   CI green かつ Cloudflare deploy が通る** (= deploy-fail PR が自動生成されない)。cooldown は日単位・
