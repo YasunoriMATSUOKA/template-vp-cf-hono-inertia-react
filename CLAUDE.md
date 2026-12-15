@@ -21,7 +21,7 @@
 
 vite-plus を起点に、Cloudflare Workers + Hono + Inertia.js + React 19 で SSR/CSR を一体運用するテンプレート。
 データ層は Cloudflare D1 + Drizzle ORM、認証は Better Auth、UI は Tailwind CSS v4 + DaisyUI 5。
-TypeScript 6 系。テストは Vitest (unit) / Playwright (E2E) / Storybook + test-runner (visual + interaction)。
+TypeScript 7 系。テストは Vitest (unit) / Playwright (E2E) / Storybook + test-runner (visual + interaction)。
 
 ## Directory layout
 
@@ -246,11 +246,13 @@ branch protection が merge をブロックするため **Cloudflare には到�
 ## Type check
 
 ```
-pnpm exec tsc --noEmit --ignoreDeprecations 6.0
+pnpm exec tsc --noEmit
 ```
 
-`--ignoreDeprecations 6.0` は TS 6.0 系の deprecation 警告抑制 (依存側がまだ古い API を使うため)。
-依存が追従したら外す。
+- `src/client/pages.gen.ts` (自動生成・gitignored) を型 import しているため、fresh な checkout では先に
+  `pnpm build` (または `pnpm dev`) で生成しておく。無いと `~/client/pages.gen` が TS2307 になる
+- TypeScript 7 で `baseUrl` は削除された (TS5102)。`paths` は tsconfig.json からの相対パス (`./src/*`) で書き、
+  `baseUrl` は足さない。vite / vitest は `resolve.alias` で `~` を解決するので tsconfig の `paths` には依存しない
 
 ## 静的解析 (dead-code 検出 / 循環参照防止)
 
