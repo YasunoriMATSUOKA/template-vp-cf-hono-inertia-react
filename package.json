@@ -12,6 +12,7 @@
     "build": "vp build",
     "cf:build": "pnpm db:migrate:remote && pnpm build && pnpm build",
     "check": "vp check && knip --no-config-hints && node scripts/depcruise.mjs",
+    "typecheck": "tsc --noEmit",
     "knip": "knip --no-config-hints",
     "depcruise": "node scripts/depcruise.mjs",
     "test": "vp test --project unit",

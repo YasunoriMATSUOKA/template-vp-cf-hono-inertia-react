@@ -48,7 +48,8 @@ TypeScript 7 系。テストは Vitest (unit) / Playwright (E2E) / Storybook + t
 | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
 | 開発サーバ                                                               | `pnpm dev`                                                                             |
 | 本番ビルド                                                               | `pnpm build`                                                                           |
-| 型 + lint + 不要コード/循環参照 まとめ                                   | `pnpm check`                                                                           |
+| format + lint + 不要コード/循環参照 まとめ                               | `pnpm check`                                                                           |
+| 型検査 (`tsc --noEmit`。要 `pages.gen.ts` = 先に `pnpm build`)           | `pnpm typecheck`                                                                       |
 | 不要コード検出 (未使用 file / export / dep)                              | `pnpm knip`                                                                            |
 | 循環参照 / client⇔server 境界の検査                                      | `pnpm depcruise`                                                                       |
 | Vitest watch                                                             | `pnpm test`                                                                            |
@@ -246,8 +247,10 @@ branch protection が merge をブロックするため **Cloudflare には到�
 ## Type check
 
 ```
-pnpm exec tsc --noEmit
+pnpm typecheck   # = tsc --noEmit
 ```
+
+CI では `verify` job の `build` task が `pnpm build` の後に `pnpm typecheck` を走らせる (必須チェック名は `build` のまま)。
 
 - `src/client/pages.gen.ts` (自動生成・gitignored) を型 import しているため、fresh な checkout では先に
   `pnpm build` (または `pnpm dev`) で生成しておく。無いと `~/client/pages.gen` が TS2307 になる
