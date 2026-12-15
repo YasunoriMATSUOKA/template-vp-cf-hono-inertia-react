@@ -18,7 +18,7 @@
     "test": "vp test --project unit",
     "test:run": "vp test run --project unit",
     "deploy": "wrangler deploy --config dist/client/todo_app/wrangler.json",
-    "cf-typegen": "wrangler types",
+    "cf-typegen": "wrangler types --env-file .dev.vars.example",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply todo-app-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply todo-app-db --remote",

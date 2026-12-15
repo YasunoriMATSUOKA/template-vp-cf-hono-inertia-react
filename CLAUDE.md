@@ -77,7 +77,7 @@ TypeScript 7 系。テストは Vitest (unit) / Playwright (E2E) / Storybook + t
 
 | 生成物                                                                                 | ソース                                           | 手動コマンド            | 自動 trigger                                                        | commit?         |
 | -------------------------------------------------------------------------------------- | ------------------------------------------------ | ----------------------- | ------------------------------------------------------------------- | --------------- |
-| `worker-configuration.d.ts`                                                            | `wrangler.jsonc`                                 | `pnpm cf-typegen`       | `postinstall` / `predev` / `prebuild`                               | NO (gitignored) |
+| `worker-configuration.d.ts`                                                            | `wrangler.jsonc` + `.dev.vars.example`           | `pnpm cf-typegen`       | `postinstall` / `predev` / `prebuild`                               | NO (gitignored) |
 | `migrations/*.sql`, `migrations/meta/_journal.json`                                    | `src/server/db/schema.ts`                        | `pnpm db:generate`      | **手動** — SQL 差分を必ず review してから commit                    | YES             |
 | local D1 state (`.wrangler/state/`)                                                    | `migrations/*.sql`                               | `pnpm db:migrate:local` | `predev`                                                            | NO (gitignored) |
 | `src/client/pages.gen.ts`                                                              | `src/client/pages/**/*.tsx`                      | (なし)                  | `@hono/inertia/vite` plugin が dev/build 中に自動再生成             | NO (gitignored) |
@@ -89,6 +89,10 @@ TypeScript 7 系。テストは Vitest (unit) / Playwright (E2E) / Storybook + t
 - 旧 `auth:generate` (= `better-auth generate`) スクリプトは削除済み。本プロジェクトは Kysely D1 adapter で動かしており、Drizzle adapter 専用の `better-auth generate` で生成すべき対象がない
 - `pnpm db:generate` 直後は **必ず `migrations/*.sql` を `git diff` で確認** し、想定外の DROP / ALTER が混入していないか目視する
 - lifecycle hook の中身は `package.json` の `postinstall` / `predev` / `prebuild` を参照
+- `pnpm cf-typegen` は `wrangler types --env-file .dev.vars.example`。secret の型 (`Env` の `BETTER_AUTH_SECRET` 等) は
+  実際の `.dev.vars` ではなく `.dev.vars.example` の変数名から作る。`.dev.vars` が無い CI でも、手元に余分な変数が
+  ある worktree でも同じ型になる。secret を足す時は `.dev.vars.example` に書かないと型が付かない
+  (`wrangler.jsonc` の `secrets.required` は deploy 時に全 secret の存在を強制するため使わない)
 
 ## Toolchain
 

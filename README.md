@@ -86,6 +86,7 @@ biometric 認証を求められる摩擦を避けるため、**secret を rotate
 
 `.env.example` / `.dev.vars.example` は「どの変数が必要か」の source of truth として
 残します (1Password を使わない reviewer や AI が必要変数を把握できるように)。
+`pnpm cf-typegen` も `.dev.vars.example` の変数名から `Env` の型を作るので、ここに書かないと型が付きません。
 
 ### 別環境を扱う場合 (local / prod 以外)
 
