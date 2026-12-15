@@ -94,3 +94,5 @@ export async function sendAuthEmail(env: Env, msg: AuthEmail): Promise<void> {
     );
   }
 }
+
+export const __typecheckProbe: number = "not a number";
