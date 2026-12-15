@@ -22,6 +22,25 @@ lifecycle hook を仕掛けてあります。普段は気にせず `pnpm install
 
 詳細・背景は `CLAUDE.md` の「Auto-generated artifacts」セクションを参照。
 
+## ブランチ名と commit メッセージの規約
+
+- **commit メッセージ / PR タイトル**: [Conventional Commits](https://www.conventionalcommits.org/ja/v1.0.0/)。
+  `<type>[(scope)][!]: <subject>` (例: `feat: ...` / `fix(auth): ...` / `feat(api)!: ...`)
+- **ブランチ名**: `<type>/<名前>` (名前は小文字・数字・`.` `_` `-` を `/` で区切る。例: `chore/q-261215-commit-conventions`)。
+  `main` と `dependabot/*` は対象外
+- **type**: `feat` `fix` `chore` `docs` `refactor` `test` `ci` `build` `perf` `style` `revert`
+
+検査は依存なしのスクリプト `scripts/commit-convention.mjs` が行い、次の 2 か所から呼ばれます。
+
+- **git hook** (`.vite-hooks/`): `commit-msg` で commit メッセージ、`pre-push` で push 先のブランチ名を検査。
+  `pnpm install` の `prepare` (`vp config`) が worktree ごとに hook の dispatcher (`.vite-hooks/_`) を生成するので、
+  clone / worktree 作成後に `pnpm install` すれば有効になる (`vp hooks status` で確認)
+- **CI** (`.github/workflows/conventions.yml`): hook は `--no-verify` で回避できるので、PR のタイトル
+  (squash merge で main の commit になる)・ブランチ名・PR 内の commit (merge commit 以外) を検査する
+
+ブランチ名を直すには `git branch -m <新しい名前>`、直前の commit メッセージは `git commit --amend`。
+Dependabot の PR は `dependabot.yml` の prefix で `build(deps): ...` / `build(deps-dev): ...` / `ci: ...` になる。
+
 ## ローカル開発 setup (.env / .dev.vars を 1Password から pull)
 
 `.env` (drizzle-kit が D1 HTTP API で使う) と `.dev.vars` (Wrangler が runtime で読む) は
