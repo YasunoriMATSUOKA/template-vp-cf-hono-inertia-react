@@ -105,6 +105,13 @@ jobs:
         env:
           # chromatic CLI は CHROMATIC_PROJECT_TOKEN env を読む。Playwright 用 project の token を渡す。
           CHROMATIC_PROJECT_TOKEN: ${{ secrets.CHROMATIC_PLAYWRIGHT_PROJECT_TOKEN }}
+          # pull_request では checkout が一時マージコミット (refs/pull/N/merge) になり、CLI を直接
+          # 呼ぶとその SHA に status が付いて PR の先頭コミットの必須チェックが報告待ちのままになる。
+          # Chromatic 公式 (docs/github-actions, docs/ci) の推奨どおり PR の head の SHA / branch / slug を
+          # 3 つ揃えて渡す。push では空文字になり、CLI は空なら git から自動検出する (従来どおり)。
+          CHROMATIC_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || '' }}
+          CHROMATIC_BRANCH: ${{ github.event_name == 'pull_request' && github.head_ref || '' }}
+          CHROMATIC_SLUG: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name || '' }}
         run: pnpm exec chromatic --playwright --exit-zero-on-changes
 
       # 1Password から inject した secrets を必ず削除 (失敗時も走らせる)。
