@@ -51,14 +51,16 @@ describe("sendAuthEmail transport の振り分け", () => {
   });
 
   it("(1) MAIL_RELAY_URL があればリレーへ POST する", async () => {
-    const fetchMock = vi.fn(async () => new Response("ok", { status: 200 }));
+    const fetchMock = vi.fn(
+      async (_url: string, _init: RequestInit) => new Response("ok", { status: 200 }),
+    );
     vi.stubGlobal("fetch", fetchMock);
     const env = { MAIL_RELAY_URL: "http://localhost:3001/send", EMAIL_FROM: "from@e.test" } as Env;
 
     await sendAuthEmail(env, sample);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("http://localhost:3001/send");
     const body = JSON.parse(init.body as string);
     expect(body).toMatchObject({ to: sample.to, subject: sample.subject, from: "from@e.test" });
@@ -76,7 +78,7 @@ describe("sendAuthEmail transport の振り分け", () => {
 
   it("(2) 本番ビルド (DEV=false) では send_email binding を使う", async () => {
     vi.stubEnv("DEV", false);
-    const send = vi.fn(async () => ({}) as unknown);
+    const send = vi.fn(async (_message: unknown) => ({}) as unknown);
     const env = { EMAIL_FROM: "from@e.test", SEND_EMAIL: { send } } as unknown as Env;
 
     await sendAuthEmail(env, sample);

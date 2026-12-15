@@ -86,6 +86,7 @@ biometric 認証を求められる摩擦を避けるため、**secret を rotate
 
 `.env.example` / `.dev.vars.example` は「どの変数が必要か」の source of truth として
 残します (1Password を使わない reviewer や AI が必要変数を把握できるように)。
+`pnpm cf-typegen` も `.dev.vars.example` の変数名から `Env` の型を作るので、ここに書かないと型が付きません。
 
 ### 別環境を扱う場合 (local / prod 以外)
 
@@ -474,9 +475,12 @@ GitHub repo → **Settings** → **Branches** → main の branch protection rul
   `verify (test)` / `verify (build-storybook)` / `verify (test-storybook)` /
   `verify (e2e)` の **7 件** を登録 (= `ci.yml` の全 job)
 
-`verify (check)` は `pnpm check` (= `vp check` の format/lint/型 + **knip** の不要コード検出 +
+`verify (check)` は `pnpm check` (= `vp check` の format/lint + **knip** の不要コード検出 +
 **dependency-cruiser** の循環参照 / client⇔server 境界検査) を走らせる。静的解析を `pnpm check` に
 連結してあるので、`ci.yml` を変更せずにこの gate へ含めている (詳細は `CLAUDE.md`「静的解析」節)。
+
+`verify (build)` は `pnpm build` の後に `pnpm typecheck` (`tsc --noEmit`) を走らせ、型検査もこの gate に含める
+(型検査は build が生成する `src/client/pages.gen.ts` を参照するため build の後段に置いている)。
 
 ### 初回 bootstrap deploy (Workers Builds 接続前に推奨)
 

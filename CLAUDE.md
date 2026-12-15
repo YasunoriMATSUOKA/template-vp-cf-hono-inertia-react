@@ -21,7 +21,7 @@
 
 vite-plus を起点に、Cloudflare Workers + Hono + Inertia.js + React 19 で SSR/CSR を一体運用するテンプレート。
 データ層は Cloudflare D1 + Drizzle ORM、認証は Better Auth、UI は Tailwind CSS v4 + DaisyUI 5。
-TypeScript 6 系。テストは Vitest (unit) / Playwright (E2E) / Storybook + test-runner (visual + interaction)。
+TypeScript 7 系。テストは Vitest (unit) / Playwright (E2E) / Storybook + test-runner (visual + interaction)。
 
 ## Directory layout
 
@@ -48,7 +48,8 @@ TypeScript 6 系。テストは Vitest (unit) / Playwright (E2E) / Storybook + t
 | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
 | 開発サーバ                                                               | `pnpm dev`                                                                             |
 | 本番ビルド                                                               | `pnpm build`                                                                           |
-| 型 + lint + 不要コード/循環参照 まとめ                                   | `pnpm check`                                                                           |
+| format + lint + 不要コード/循環参照 まとめ                               | `pnpm check`                                                                           |
+| 型検査 (`tsc --noEmit`。要 `pages.gen.ts` = 先に `pnpm build`)           | `pnpm typecheck`                                                                       |
 | 不要コード検出 (未使用 file / export / dep)                              | `pnpm knip`                                                                            |
 | 循環参照 / client⇔server 境界の検査                                      | `pnpm depcruise`                                                                       |
 | Vitest watch                                                             | `pnpm test`                                                                            |
@@ -76,7 +77,7 @@ TypeScript 6 系。テストは Vitest (unit) / Playwright (E2E) / Storybook + t
 
 | 生成物                                                                                 | ソース                                           | 手動コマンド            | 自動 trigger                                                        | commit?         |
 | -------------------------------------------------------------------------------------- | ------------------------------------------------ | ----------------------- | ------------------------------------------------------------------- | --------------- |
-| `worker-configuration.d.ts`                                                            | `wrangler.jsonc`                                 | `pnpm cf-typegen`       | `postinstall` / `predev` / `prebuild`                               | NO (gitignored) |
+| `worker-configuration.d.ts`                                                            | `wrangler.jsonc` + `.dev.vars.example`           | `pnpm cf-typegen`       | `postinstall` / `predev` / `prebuild`                               | NO (gitignored) |
 | `migrations/*.sql`, `migrations/meta/_journal.json`                                    | `src/server/db/schema.ts`                        | `pnpm db:generate`      | **手動** — SQL 差分を必ず review してから commit                    | YES             |
 | local D1 state (`.wrangler/state/`)                                                    | `migrations/*.sql`                               | `pnpm db:migrate:local` | `predev`                                                            | NO (gitignored) |
 | `src/client/pages.gen.ts`                                                              | `src/client/pages/**/*.tsx`                      | (なし)                  | `@hono/inertia/vite` plugin が dev/build 中に自動再生成             | NO (gitignored) |
@@ -88,6 +89,10 @@ TypeScript 6 系。テストは Vitest (unit) / Playwright (E2E) / Storybook + t
 - 旧 `auth:generate` (= `better-auth generate`) スクリプトは削除済み。本プロジェクトは Kysely D1 adapter で動かしており、Drizzle adapter 専用の `better-auth generate` で生成すべき対象がない
 - `pnpm db:generate` 直後は **必ず `migrations/*.sql` を `git diff` で確認** し、想定外の DROP / ALTER が混入していないか目視する
 - lifecycle hook の中身は `package.json` の `postinstall` / `predev` / `prebuild` を参照
+- `pnpm cf-typegen` は `wrangler types --env-file .dev.vars.example`。secret の型 (`Env` の `BETTER_AUTH_SECRET` 等) は
+  実際の `.dev.vars` ではなく `.dev.vars.example` の変数名から作る。`.dev.vars` が無い CI でも、手元に余分な変数が
+  ある worktree でも同じ型になる。secret を足す時は `.dev.vars.example` に書かないと型が付かない
+  (`wrangler.jsonc` の `secrets.required` は deploy 時に全 secret の存在を強制するため使わない)
 
 ## Toolchain
 
@@ -246,11 +251,15 @@ branch protection が merge をブロックするため **Cloudflare には到�
 ## Type check
 
 ```
-pnpm exec tsc --noEmit --ignoreDeprecations 6.0
+pnpm typecheck   # = tsc --noEmit
 ```
 
-`--ignoreDeprecations 6.0` は TS 6.0 系の deprecation 警告抑制 (依存側がまだ古い API を使うため)。
-依存が追従したら外す。
+CI では `verify` job の `build` task が `pnpm build` の後に `pnpm typecheck` を走らせる (必須チェック名は `build` のまま)。
+
+- `src/client/pages.gen.ts` (自動生成・gitignored) を型 import しているため、fresh な checkout では先に
+  `pnpm build` (または `pnpm dev`) で生成しておく。無いと `~/client/pages.gen` が TS2307 になる
+- TypeScript 7 で `baseUrl` は削除された (TS5102)。`paths` は tsconfig.json からの相対パス (`./src/*`) で書き、
+  `baseUrl` は足さない。vite / vitest は `resolve.alias` で `~` を解決するので tsconfig の `paths` には依存しない
 
 ## 静的解析 (dead-code 検出 / 循環参照防止)
 

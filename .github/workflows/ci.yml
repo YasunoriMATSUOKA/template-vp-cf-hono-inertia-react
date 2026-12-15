@@ -97,6 +97,10 @@ jobs:
               ;;
             build)
               pnpm build
+              # 型検査は src/client/pages.gen.ts (build 中に @hono/inertia/vite が生成、
+              # gitignored) を参照するので build の後に走らせる。必須チェック名を増やさない
+              # よう build task に含めている
+              pnpm typecheck
               ;;
             test)
               pnpm test:run
