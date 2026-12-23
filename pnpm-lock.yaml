@@ -41,10 +41,10 @@ importers:
     dependencies:
       '@hono/inertia':
         specifier: 0.8.1
-        version: 0.8.1(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(esbuild@0.28.1)(jiti@2.7.0)(tsrs@7.1.0-beta.tsrs7)(tsx@4.22.2)(typescript@7.0.2)(yaml@2.9.1))(hono@4.13.23)
+        version: 0.8.1(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(esbuild@0.28.1)(jiti@2.7.0)(tsrs@7.1.0-beta.tsrs7)(tsx@4.22.2)(typescript@7.0.2)(yaml@2.9.1))(hono@4.13.26)
       '@hono/zod-validator':
         specifier: 0.9.1
-        version: 0.9.1(hono@4.13.23)(zod@4.6.7)
+        version: 0.9.1(hono@4.13.26)(zod@4.6.7)
       '@inertiajs/react':
         specifier: 3.11.0
         version: 3.11.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -55,8 +55,8 @@ importers:
         specifier: 0.45.4
         version: 0.45.4(@types/better-sqlite3@7.6.13)(better-sqlite3@12.11.1)(kysely@0.28.17)
       hono:
-        specifier: 4.13.23
-        version: 4.13.23
+        specifier: 4.13.26
+        version: 4.13.26
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -2970,8 +2970,8 @@ packages:
     resolution: {integrity: sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==}
     engines: {node: '>= 0.4'}
 
-  hono@4.13.23:
-    resolution: {integrity: sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==}
+  hono@4.13.26:
+    resolution: {integrity: sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==}
     engines: {node: '>=16.9.0'}
 
   humanize-ms@1.2.1:
@@ -4256,15 +4256,15 @@ snapshots:
   '@esbuild/win32-x64@0.28.1':
     optional: true
 
-  '@hono/inertia@0.8.1(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(esbuild@0.28.1)(jiti@2.7.0)(tsrs@7.1.0-beta.tsrs7)(tsx@4.22.2)(typescript@7.0.2)(yaml@2.9.1))(hono@4.13.23)':
+  '@hono/inertia@0.8.1(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(esbuild@0.28.1)(jiti@2.7.0)(tsrs@7.1.0-beta.tsrs7)(tsx@4.22.2)(typescript@7.0.2)(yaml@2.9.1))(hono@4.13.26)':
     dependencies:
-      hono: 4.13.23
+      hono: 4.13.26
     optionalDependencies:
       vite: '@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(esbuild@0.28.1)(jiti@2.7.0)(tsrs@7.1.0-beta.tsrs7)(tsx@4.22.2)(typescript@7.0.2)(yaml@2.9.1)'
 
-  '@hono/zod-validator@0.9.1(hono@4.13.23)(zod@4.6.7)':
+  '@hono/zod-validator@0.9.1(hono@4.13.26)(zod@4.6.7)':
     dependencies:
-      hono: 4.13.23
+      hono: 4.13.26
       zod: 4.6.7
 
   '@img/colour@1.1.0': {}
@@ -5946,7 +5946,7 @@ snapshots:
     dependencies:
       function-bind: 1.1.2
 
-  hono@4.13.23: {}
+  hono@4.13.26: {}
 
   humanize-ms@1.2.1:
     dependencies:
